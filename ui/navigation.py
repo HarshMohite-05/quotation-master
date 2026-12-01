@@ -1,0 +1,171 @@
+"""Routing: public pages, permission-filtered sidebar, and quotation sub-screens."""
+from __future__ import annotations
+
+import streamlit as st
+import time
+from html import escape
+
+from config.settings import company, roles
+from database.repositories import users as users_repo
+from models.user import User
+from services.permissions import has_permission
+from services.quotations import get_quotation_bundle
+from ui.screens import (
+    admin,
+    dashboard,
+    extraction_review,
+    login,
+    new_quotation,
+    password_reset,
+    password_setup,
+    preview_download,
+    quotation_editor,
+    quotation_history,
+    vendor_upload,
+)
+
+
+def _render_misc_preview(user: User) -> None:
+    """Load the saved Miscellaneous Quotation bundle and show read-only preview."""
+    from ui.editors.miscellaneous import render_miscellaneous_preview
+
+    qid = st.session_state.get("misc_preview_quotation_id")
+    rev_num = st.session_state.get("misc_preview_revision_number")
+    if not qid:
+        st.session_state["page"] = "quotation_history"
+        st.rerun()
+    try:
+        bundle = get_quotation_bundle(qid, rev_num, actor=user)
+    except Exception as exc:
+        st.error(f"Error loading quotation: {exc}")
+        if st.button("Back to History"):
+            st.session_state["page"] = "quotation_history"
+            st.rerun()
+        return
+    render_miscellaneous_preview(user, bundle)
+
+# Primary navigation pages visible in the sidebar menu
+# key -> (label, required_permission, render_func)
+SIDEBAR_PAGES = {
+    "dashboard": ("📊 Dashboard", None, dashboard.render),
+    "new_quotation": ("➕ New Quotation", "quotation.create", new_quotation.render),
+    "quotation_history": ("📜 Quotation History", "quotation.history", quotation_history.render),
+    "admin": ("⚙️ Administration", "admin.register", admin.render),
+}
+
+# Subflow pages entered through actions or buttons
+SUB_PAGES = {
+    "vendor_upload": vendor_upload.render,
+    "extraction_review": extraction_review.render,
+    "quotation_editor": quotation_editor.render,
+    "preview_download": preview_download.render,
+    "misc_preview": _render_misc_preview,
+}
+
+
+def current_user() -> User | None:
+    uid = st.session_state.get("user_id")
+    now = time.time()
+    if uid and now - st.session_state.get("last_activity", now) > 1800:
+        logout()
+        return None
+    st.session_state["last_activity"] = now
+    user = users_repo.get_by_id(uid) if uid else None
+    import hashlib
+    fingerprint = hashlib.sha256((user.password_hash or "").encode()).hexdigest() if user else ""
+    previous = st.session_state.get("auth_fingerprint")
+    if previous and previous != fingerprint:
+        logout()
+        return None
+    if user: st.session_state["auth_fingerprint"] = fingerprint
+    if user is None or not user.is_active:
+        st.session_state.pop("user_id", None)
+        return None
+    return user
+
+
+def logout() -> None:
+    for k in list(st.session_state.keys()):
+        st.session_state.pop(k, None)
+    st.session_state["page"] = "login"
+
+
+def route() -> None:
+    user = current_user()
+
+    # Public unauthenticated routes
+    if user is None:
+        target = st.session_state.get("page")
+        if target == "password_setup":
+            password_setup.render()
+        elif target == "password_reset":
+            password_reset.render()
+        else:
+            login.render()
+        return
+
+    # User is authenticated
+    active_page = st.session_state.get("page", "dashboard")
+
+    # Filter sidebar choices by user permission
+    visible_sidebar = {
+        k: v for k, v in SIDEBAR_PAGES.items()
+        if v[1] is None or has_permission(user, v[1])
+    }
+
+    with st.sidebar:
+        st.markdown(
+            f"""
+            <div style="padding-bottom: 15px; border-bottom: 1px solid #334155; margin-bottom: 15px;">
+                <h3 style="color: #38BDF8; margin: 0; font-size: 18px;">💧 {escape(company()['short_name'])}</h3>
+                <div style="font-size: 12px; color: #94A3B8;">Quotation Master</div>
+                <div style="margin-top: 10px; font-size: 13px; font-weight: 600; color: #F8FAFC;">{escape(user.full_name)}</div>
+                <div style="font-size: 11px; color: #64748B;">{escape(roles().get(user.role, {}).get('label', user.role.title()))} · {escape(user.city.title()) if user.city else 'HQ'}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # Radio selection only syncs with SIDEBAR_PAGES
+        sidebar_keys = list(visible_sidebar.keys())
+        default_index = sidebar_keys.index(active_page) if active_page in sidebar_keys else 0
+
+        if active_page in sidebar_keys:
+            st.session_state['sidebar_navigation'] = active_page
+        elif st.session_state.get('sidebar_navigation') not in sidebar_keys:
+            st.session_state['sidebar_navigation'] = sidebar_keys[0]
+
+        def navigate():
+            st.session_state['page'] = st.session_state['sidebar_navigation']
+
+        choice = st.radio(
+            "Navigation Menu",
+            sidebar_keys,
+            index=None,
+            format_func=lambda k: visible_sidebar[k][0],
+            label_visibility="collapsed",
+            key="sidebar_navigation",
+            on_change=navigate,
+        )
+
+        # If user explicitly clicked on a sidebar item different from current active page, switch to it
+        if choice != active_page and active_page in sidebar_keys:
+            st.session_state["page"] = choice
+            st.rerun()
+        elif active_page not in sidebar_keys and active_page not in SUB_PAGES:
+            st.session_state["page"] = choice
+            st.rerun()
+
+        st.markdown("<div style='height: 40px;'></div>", unsafe_allow_html=True)
+        if st.button("🚪 Sign Out", use_container_width=True):
+            logout()
+            st.rerun()
+
+    # Render appropriate screen
+    curr_target = st.session_state.get("page", "dashboard")
+    if curr_target in SUB_PAGES:
+        SUB_PAGES[curr_target](user)
+    elif curr_target in visible_sidebar:
+        visible_sidebar[curr_target][2](user)
+    else:
+        dashboard.render(user)

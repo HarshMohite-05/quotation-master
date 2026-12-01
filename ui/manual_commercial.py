@@ -1,0 +1,375 @@
+"""One manual form and a live preview; no database, login or calculations."""
+from datetime import date
+from hashlib import sha256
+from html import escape
+import base64
+from pathlib import Path
+import tempfile
+import copy
+from io import BytesIO
+from uuid import uuid4
+from zipfile import ZipFile
+import xml.etree.ElementTree as ET
+import streamlit as st
+import streamlit.components.v1 as components
+from documents.manual_commercial import TERM_DEFAULTS, MASTER, generate, suggested_number, validate, amount_display
+
+
+def new_row():
+    return {'id': uuid4().hex, 'description': '', 'amount': '', 'custom': {}}
+
+
+@st.cache_data
+def template_images(template_path=str(MASTER), seal_path=None):
+    result = []
+    with ZipFile(template_path) as package:
+        for part, rel_file in [('header1.xml', 'header1.xml.rels'), ('document.xml', 'document.xml.rels'), ('footer1.xml', 'footer1.xml.rels')]:
+            if 'word/'+part not in package.namelist():
+                result.append('')
+                continue
+            root = ET.fromstring(package.read('word/'+part))
+            embed = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed'
+            image = next((element.attrib[embed] for element in root.iter() if embed in element.attrib), None)
+            relations = ET.fromstring(package.read('word/_rels/'+rel_file))
+            target = next((relation.attrib['Target'] for relation in relations if relation.attrib['Id'] == image), None)
+            if target:
+                contents = package.read('word/'+target)
+                mime = 'image/png' if target.lower().endswith('.png') else 'image/jpeg'
+                uri = 'data:'+mime+';base64,'+base64.b64encode(contents).decode()
+                crop = root.find('.//{http://schemas.openxmlformats.org/drawingml/2006/main}srcRect')
+                if crop is not None:
+                    from PIL import Image
+                    width, height = Image.open(BytesIO(contents)).size
+                    left, top, right, bottom = [int(crop.get(side, '0'))/100000 for side in ['l','t','r','b']]
+                    bounds = f'{width*left} {height*top} {width*(1-left-right)} {height*(1-top-bottom)}'
+                    extent = root.find('.//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent')
+                    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{extent.get("cx")}" height="{extent.get("cy")}" viewBox="{bounds}" preserveAspectRatio="none"><image href="{uri}" width="{width}" height="{height}"/></svg>'
+                    uri = 'data:image/svg+xml;base64,'+base64.b64encode(svg.encode()).decode()
+                result.append(uri)
+            else:
+                result.append('')
+    if seal_path and Path(seal_path).is_file():
+        contents = Path(seal_path).read_bytes()
+        result[1] = 'data:image/png;base64,'+base64.b64encode(contents).decode()
+    return result
+
+
+def preview(data, *, template_path=None, seal_path=None):
+    source = template_path if template_path and Path(template_path).is_file() else str(MASTER)
+    header, seal, footer = template_images(source, seal_path)
+    esc = lambda value: escape(str(value)).replace('\n', '<br>')
+    site_html = '<br>Site: '+esc(data['site']) if data.get('include_site',True) else ''
+    attention_html = '<p><b>Kind Attn’.: '+esc(data['attention'])+'</b></p>' if data.get('include_attention',True) else ''
+    headers = ['Sr. No.', 'Description', 'Amount'] + [c['name'] for c in data['columns']]
+    prices = ''
+    for i,row in enumerate(data['rows'],1):
+        if data.get('format_version',2)<3:
+            amount_html = '<b>'+esc(row['amount'])+'</b>'
+        else:
+            try:
+                numeric, words = amount_display(row['amount'])
+                amount_html = '<b>'+esc(numeric)+'</b><br><span style="font-size:11pt">'+esc(words)+'</span>'
+            except ValueError:
+                amount_html = ''
+        prices += '<tr><td style="text-align:center">'+str(i)+'</td><td>'+esc(row['description'])+'</td><td style="text-align:center">'+amount_html+'</td>'
+        prices += ''.join('<td>'+esc(row['custom'].get(column['id'],''))+'</td>' for column in data['columns'])+'</tr>'
+    terms = ''.join(f"<tr><td><b>{esc(term['title'])}</b></td><td>{esc(term['text'])}</td></tr>" for term in data['terms'])
+    components.html(f'''<style>body{{font:12pt 'Times New Roman';line-height:1;background:#eee;margin:0}}article{{background:white;padding:0;margin:8px}}.content{{padding:0 12.1%}}table{{border-collapse:collapse;width:100%;margin:16px 0}}td,th{{border:1px solid black;padding:3.5pt 6pt;vertical-align:middle;height:0.77cm;box-sizing:border-box}}th{{text-align:center;background:#bfbfbf}}p{{margin:12px 0}}h3{{font-size:14pt;text-align:center;color:#215e99;text-decoration:underline}}h2{{font-size:16pt;color:#215e99;text-decoration:underline}}.ref{{display:flex;justify-content:space-between}}</style>
+    <article><img src="{header}" style="width:100%;margin-bottom:24px"><div class="content"><div class="ref"><b>{esc(data['number'])}</b><b>Date: {data['date'].strftime('%d/%m/%Y')}</b></div>
+    <p><b>To,<br>{esc(data['client'])}<br>{esc(data['address'])}{site_html}</b></p>
+    {attention_html}<h3>Subject: Quotation for {esc(data['plant'])}</h3><p style="margin-bottom:12pt">Dear Sir,</p><p style="margin-top:0;margin-bottom:12pt;text-align:left;text-indent:0;font:12pt 'Times New Roman';color:#000">Please find below our quotation for {esc(data['plant'])}</p>
+    <table style="margin-bottom:0"><tr>{''.join('<th>'+esc(h)+'</th>' for h in headers)}</tr>{prices}</table><h2 style="margin-top:24pt;margin-bottom:8pt">Commercial Terms</h2>
+    <table><colgroup><col style="width:32%"><col style="width:68%"></colgroup><tr><th>Terms</th><th>Details</th></tr>{terms}</table><p>For,<br><b>Nirmaan WaterTech Solutions Pvt. Ltd.</b></p>
+    <img src="{seal}" style="width:105px"><p><b>{esc(data.get('signatory_name',''))}</b><br>{esc(data.get('signatory_email','info@nirmaanwatertech.com'))}</p></div><img src="{footer}" style="width:100%;margin-top:24px"></article>''', height=1050, scrolling=True)
+
+
+def initialize(bundle):
+    identity = (bundle['quotation'].id, bundle['revision'].id)
+    if st.session_state.get('manual_identity') == identity and 'manual_client' in st.session_state:
+        return
+    prefixes = ('manual_', 'column_', 'description_', 'amount_', 'include_', 'option_', 'last_option_', 'details_', 'term_name_', 'term_text_')
+    for key in list(st.session_state):
+        if key.startswith(prefixes):
+            st.session_state.pop(key, None)
+    snapshot = bundle['snapshot']
+    customer = snapshot.get('customer', {})
+    payload = copy.deepcopy(snapshot.get('manual_commercial') or {})
+    payload.setdefault('number', snapshot.get('quotation_number', bundle['quotation'].quotation_number))
+    payload.setdefault('date', snapshot.get('date') or date.today().isoformat())
+    payload.setdefault('client', customer.get('company_name', ''))
+    payload.setdefault('address', customer.get('address', ''))
+    payload.setdefault('site', customer.get('site_location', ''))
+    payload.setdefault('attention', customer.get('contact_person', ''))
+    payload.setdefault('plant', snapshot.get('plant_system_name') or snapshot.get('subject', '').removeprefix('Quotation for '))
+    if not payload.get('rows'):
+        previous = snapshot.get('pricing_items') or [item.to_dict() for item in bundle['items'] if item.item_type=='pricing']
+        payload['rows'] = [{'id':uuid4().hex, 'description':row.get('description') or row.get('item_name') or '',
+                            'amount':str(row.get('rate', '')), 'custom':{}} for row in previous] or [new_row()]
+        if snapshot.get('quoted_amount') is not None:
+            payload['rows'][0]['amount'] = str(snapshot['quoted_amount'])
+    st.session_state['manual_rows'] = payload['rows']
+    st.session_state['manual_columns'] = payload.get('columns', [])
+    st.session_state['manual_custom_terms'] = []
+    st.session_state['manual_number'] = payload['number']
+    st.session_state['manual_signatory_name'] = payload.get('signatory_name', snapshot.get('signatory', {}).get('name') or '')
+    st.session_state['manual_signatory_email'] = payload.get('signatory_email', snapshot.get('signatory', {}).get('email') or 'info@nirmaanwatertech.com')
+    serial = payload['number'].rsplit('/',1)[-1]
+    st.session_state['manual_serial'] = serial if serial.isdigit() else str(snapshot.get('quotation_serial') or '001')
+    st.session_state['manual_date'] = date.fromisoformat(str(payload['date'])[:10])
+    st.session_state['manual_suggestion'] = suggested_number(st.session_state['manual_date'], st.session_state['manual_serial'])
+    for field in ['client','address','site','attention','plant']:
+        st.session_state['manual_'+field] = payload[field]
+    for field in ['site','attention']:
+        st.session_state['manual_include_'+field] = 'Yes' if payload.get('include_'+field,bool(payload[field])) else 'No'
+        st.session_state['manual_'+field+'_backup'] = payload[field]
+    st.session_state['manual_prefill'] = payload['plant']
+    for row in payload['rows']:
+        row.setdefault('id',uuid4().hex)
+        row.setdefault('custom',{})
+        st.session_state['description_'+row['id']] = row['description']
+        st.session_state['amount_'+row['id']] = row['amount']
+        for column_id,value in row['custom'].items():
+            st.session_state[row['id']+column_id] = value
+    for column in st.session_state.manual_columns:
+        st.session_state['column_'+column['id']] = column['name']
+    aliases = {'packing':'Packaging and Forwarding','erection':'Erection, Commissioning & Supervision','warranty':'Standard Warranty', 'extended':'Extended Warranty'}
+    canonical = {name.casefold():name for name,_ in TERM_DEFAULTS}
+    for term in payload.get('terms',snapshot.get('terms', [])):
+        name = canonical.get(str(term.get('title','')).strip().casefold()) or aliases.get(term.get('id'))
+        if name:
+            options = dict(TERM_DEFAULTS)[name]
+            details = term.get('text','')
+            option = details if details in options else options[0]
+            if details not in options and name in {'Payment Terms','Delivery'}:
+                option = 'Custom Payment Terms' if name=='Payment Terms' else 'Custom Delivery'
+            st.session_state['include_'+name] = True
+            st.session_state['option_'+name] = option
+            st.session_state['last_option_'+name] = option
+            st.session_state['details_'+name] = details
+        else:
+            item = {'id':uuid4().hex}
+            st.session_state.manual_custom_terms.append(item)
+            st.session_state['term_name_'+item['id']] = term.get('title','')
+            st.session_state['term_text_'+item['id']] = term.get('text','')
+    st.session_state['manual_identity'] = identity
+
+
+def render(actor=None, bundle=None):
+    if bundle:
+        initialize(bundle)
+        from ui.components import render_quotation_header
+        render_quotation_header(bundle['quotation'], bundle['revision'], bundle['snapshot'].get('last_saved_at',''))
+    else:
+        st.title('NWTS Commercial Quotation Generator')
+    if 'manual_rows' not in st.session_state:
+        st.session_state.manual_rows = [new_row()]
+        st.session_state.manual_columns = []
+        st.session_state.manual_custom_terms = []
+    form, display = st.columns([1, 1.15], gap='large')
+    with form:
+        serial = st.text_input('Quotation Serial Number', key='manual_serial') if bundle else st.text_input('Quotation Serial Number', value='005')
+        quotation_date = st.date_input('Quotation Date', key='manual_date', format='DD/MM/YYYY') if bundle else st.date_input('Quotation Date', value=date.today(), format='DD/MM/YYYY')
+        suggestion = suggested_number(quotation_date, serial)
+        if st.session_state.get('manual_suggestion') != suggestion:
+            st.session_state['manual_number'] = suggestion
+            st.session_state['manual_suggestion'] = suggestion
+        number = st.text_input('Quotation Number', key='manual_number')
+        client = st.text_input('Client Name', key='manual_client')
+        address = st.text_area('Client Address', key='manual_address')
+        include_site = st.radio('Include Site?', ['Yes','No'], index=None if bundle else 1, horizontal=True, key='manual_include_site')=='Yes'
+        if include_site:
+            if 'manual_site' not in st.session_state:
+                st.session_state['manual_site'] = st.session_state.get('manual_site_backup','')
+            site = st.text_input('Site Name', key='manual_site')
+            st.session_state['manual_site_backup'] = site
+        else:
+            site = st.session_state.get('manual_site_backup','')
+        include_attention = st.radio("Include Kind Attn'?", ['Yes','No'], index=None if bundle else 1, horizontal=True, key='manual_include_attention')=='Yes'
+        if include_attention:
+            if 'manual_attention' not in st.session_state:
+                st.session_state['manual_attention'] = st.session_state.get('manual_attention_backup','')
+            attention = st.text_input('Attention Name', key='manual_attention')
+            st.session_state['manual_attention_backup'] = attention
+        else:
+            attention = st.session_state.get('manual_attention_backup','')
+        plant = st.text_input('Product Name', key='manual_plant')
+        st.subheader('Description / Amount')
+        columns_changed = False
+        if st.button('+ Add Column'):
+            st.session_state.manual_columns.append({'id': uuid4().hex, 'name': ''})
+            columns_changed = True
+        for column in list(st.session_state.manual_columns):
+            column['name'] = st.text_input('Custom column name', key='column_'+column['id'])
+            if st.button('Remove Column', key='remove_column_'+column['id']):
+                st.session_state.manual_columns.remove(column)
+                columns_changed = True
+        rows = st.session_state.manual_rows
+        for i, row in enumerate(rows, 1):
+            st.markdown(f'**Sr. No. {i}**')
+            row['description'] = st.text_area('Description', key='description_'+row['id'])
+            row['amount'] = st.text_input('Amount', key='amount_'+row['id'], placeholder='180000')
+            if row['amount'].strip():
+                try:
+                    numeric, words = amount_display(row['amount'])
+                    st.caption(numeric+' '+words)
+                except ValueError as exc:
+                    st.error(str(exc))
+            for column in list(st.session_state.manual_columns):
+                row['custom'][column['id']] = st.text_input(column['name'] or 'Custom column value', key=row['id']+column['id'])
+            if i > 1 and st.button('Delete Row', key='delete_'+row['id']):
+                rows.remove(row)
+                st.rerun()
+        if columns_changed:
+            st.rerun()
+        if st.button('+ Add Row'):
+            rows.append(new_row())
+            st.rerun()
+        st.subheader('Commercial Terms')
+        terms = []
+        for name, alternatives in TERM_DEFAULTS:
+            if st.checkbox(name, key='include_'+name):
+                chosen = alternatives[0]
+                if len(alternatives) > 1:
+                    choices = list(alternatives)
+                    if name in {'Payment Terms', 'Delivery'}:
+                        choices.append('Custom Payment Terms' if name == 'Payment Terms' else 'Custom Delivery')
+                    chosen = st.selectbox('Select '+name, choices, key='option_'+name)
+                if st.session_state.get('last_option_'+name) != chosen or 'details_'+name not in st.session_state:
+                    st.session_state['details_'+name] = '' if chosen.startswith('Custom ') else chosen
+                    st.session_state['last_option_'+name] = chosen
+                details = st.text_area(name+' details', key='details_'+name)
+                terms.append({'title': name, 'text': details})
+        if st.button('+ Add Custom Term'):
+            st.session_state.manual_custom_terms.append({'id': uuid4().hex})
+            st.rerun()
+        for term in st.session_state.manual_custom_terms:
+            title = st.text_input('Term Name', key='term_name_'+term['id'])
+            detail = st.text_area('Details', key='term_text_'+term['id'])
+            if st.button('Delete Term', key='delete_term_'+term['id']):
+                st.session_state.manual_custom_terms.remove(term)
+                st.rerun()
+            terms.append({'title': title, 'text': detail})
+        st.subheader('Signatory Details')
+        st.session_state.setdefault('manual_signatory_name', '')
+        st.session_state.setdefault('manual_signatory_email', 'info@nirmaanwatertech.com')
+        signatory_name = st.text_input('Signatory Name', key='manual_signatory_name')
+        signatory_email = st.text_input('Signatory Email', key='manual_signatory_email')
+        data = dict(signatory_name=signatory_name, signatory_email=signatory_email, format_version=3, number=number, date=quotation_date, client=client, address=address, site=site,
+                    attention=attention, include_site=include_site, include_attention=include_attention, plant=plant, rows=rows, columns=st.session_state.manual_columns, terms=terms)
+        digest = sha256(repr(data).encode()).hexdigest()
+        if st.session_state.get('manual_output_digest') != digest:
+            for key in ['manual_docx', 'manual_pdf']:
+                st.session_state.pop(key, None)
+        saved_bundle = None
+        def save_current():
+            from services.quotations import save_quotation_draft, get_quotation_bundle
+            validate(data)
+            payload = copy.deepcopy(data)
+            payload['date'] = payload['date'].isoformat()
+            snapshot = copy.deepcopy(bundle['snapshot'])
+            snapshot['manual_commercial'] = payload
+            success = save_quotation_draft(actor, bundle['quotation'].id, bundle['revision'].id,
+                snapshot_data=snapshot, items=[], expected_version=bundle['quotation'].version)
+            if not success:
+                raise ValueError('Another user changed this quotation. Reopen it before saving.')
+            result = get_quotation_bundle(bundle['quotation'].id, actor=actor)
+            st.session_state.pop('edit_revision_number',None)
+            st.session_state['manual_identity'] = (result['quotation'].id,result['revision'].id)
+            return result
+        if bundle:
+            save_button, preview_button, history_button = st.columns(3)
+            save_clicked = save_button.button('Save Draft')
+            preview_clicked = preview_button.button('Save & Preview')
+            if save_clicked or preview_clicked:
+                try:
+                    saved_bundle = save_current()
+                    if preview_clicked:
+                        st.session_state.update(page='preview_download', view_quotation_id=bundle['quotation'].id,
+                            view_revision_number=saved_bundle['revision'].revision_number)
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+            if history_button.button('Back to History'):
+                st.session_state['page'] = 'quotation_history'
+                st.rerun()
+        docx_button, pdf_button = st.columns(2)
+        with docx_button:
+            docx_clicked = st.button('Generate DOCX', type='primary')
+        with pdf_button:
+            pdf_clicked = st.button('Generate PDF')
+        if docx_clicked or pdf_clicked:
+            try:
+                if bundle:
+                    from documents.docx_export import export_quotation_docx
+                    saved_bundle = save_current()
+                    docx_result = export_quotation_docx(actor,bundle['quotation'].id,saved_bundle['revision'].revision_number)
+                    contents = docx_result['bytes']
+                else:
+                    contents = generate(data)
+                st.session_state['manual_docx'] = contents
+                st.session_state['manual_output_digest'] = digest
+                if pdf_clicked:
+                    if bundle:
+                        from documents.pdf_export import export_quotation_pdf
+                        pdf_result = export_quotation_pdf(actor,bundle['quotation'].id,saved_bundle['revision'].revision_number)
+                        if pdf_result['success']:
+                            st.session_state['manual_pdf'] = pdf_result['bytes']
+                        else:
+                            st.error(pdf_result['error'])
+                    else:
+                        from documents.pdf_export import convert_docx_to_pdf_libreoffice
+                        with tempfile.TemporaryDirectory(prefix='nwts-pdf-') as temp:
+                            source = Path(temp)/'quotation.docx'
+                            source.write_bytes(contents)
+                            result = convert_docx_to_pdf_libreoffice(str(source), temp)
+                            if result:
+                                st.session_state['manual_pdf'] = Path(result).read_bytes()
+                            else:
+                                st.error('PDF conversion could not complete. The editable DOCX is available below.')
+            except ValueError as exc:
+                st.error(str(exc))
+        filename = number.replace('/', '_').replace('\\', '_') or 'quotation'
+        if 'manual_docx' in st.session_state:
+            st.download_button('Download DOCX', st.session_state.manual_docx, filename+'.docx',
+                               mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        if 'manual_pdf' in st.session_state:
+            st.download_button('Download PDF', st.session_state.manual_pdf, filename+'.pdf', mime='application/pdf')
+    with display:
+        st.subheader('Live Quotation Preview')
+        if 'manual_pdf' in st.session_state:
+            encoded = base64.b64encode(st.session_state.manual_pdf).decode()
+            components.html(f'<iframe src="data:application/pdf;base64,{encoded}" width="100%" height="1050"></iframe>', height=1060)
+        else:
+            from documents.template_resolver import resolve_city_template
+            assets = resolve_city_template(bundle['quotation'].city) if bundle else {}
+            if bundle:
+                assets = bundle['snapshot'].get('asset_versions') or assets
+            try:
+                validate(data)
+                pdf_bytes, error = live_pdf_preview(data, assets.get('template_path'), assets.get('seal_path'))
+                if pdf_bytes:
+                    encoded = base64.b64encode(pdf_bytes).decode()
+                    components.html(f'<iframe src="data:application/pdf;base64,{encoded}" width="100%" height="1050"></iframe>',height=1060)
+                else:
+                    st.caption('Content preview. Actual document preview is unavailable: '+error)
+                    preview(data,template_path=assets.get('template_path'),seal_path=assets.get('seal_path'))
+            except ValueError:
+                st.caption('Complete the required fields with numeric amounts to show the actual document preview.')
+                preview(data,template_path=assets.get('template_path'),seal_path=assets.get('seal_path'))
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def live_pdf_preview(data, template_path, seal_path):
+    """Live conversion has no database writes; final export uses identical DOCX generation."""
+    from documents.pdf_export import convert_docx_to_pdf_libreoffice
+    try:
+        contents = generate(data,template_path=template_path,seal_path=seal_path)
+        with tempfile.TemporaryDirectory(prefix='nwts-live-preview-') as directory:
+            source = Path(directory)/'quotation.docx'
+            source.write_bytes(contents)
+            result = convert_docx_to_pdf_libreoffice(str(source), directory)
+            if result:
+                return Path(result).read_bytes(), ''
+        return b'', 'LibreOffice conversion could not complete.'
+    except (ValueError, OSError) as exc:
+        return b'', str(exc)

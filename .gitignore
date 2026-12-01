@@ -1,0 +1,55 @@
+ # Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+.venv*/
+env/
+venv/
+ENV/
+
+# Streamlit secrets (contains live credentials)
+.streamlit/secrets.toml
+
+# Database
+*.db
+*.sqlite3
+*.db-*
+*.sqlite3-*
+backups/
+output/
+*.xlsx
+*.xls
+*.xlsm
+reference_documents/
+assets/
+templates/
+
+# Storage & Uploads
+storage_data/
+storage/uploads/
+storage/generated/
+
+# Testing & Caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# New web app
+backend/.secret_key
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+storage_data/api_uploads/

@@ -1,0 +1,72 @@
+# Extraction rules for industrial water treatment vendor quotations
+fields_to_extract:
+  customer_info:
+    - customer_name
+    - contact_person
+    - email
+    - phone
+    - city
+    - site_location
+
+  plant_info:
+    - plant_name
+    - capacity
+    - application
+    - process
+
+  technical_parameters:
+    - raw_water_tds
+    - product_water_tds
+    - recovery_rate
+    - operating_pressure
+    - feed_flow_rate
+    - permeate_flow_rate
+    - reject_flow_rate
+    - moc_high_pressure
+    - moc_low_pressure
+    - power_requirement
+
+  equipment_keywords:
+    - pump
+    - feed pump
+    - high pressure pump
+    - dosing pump
+    - dosing system
+    - membrane
+    - pressure vessel
+    - housing
+    - cartridge
+    - filter
+    - multi grade filter
+    - sand filter
+    - carbon filter
+    - softener
+    - resin
+    - tank
+    - vessel
+    - flow meter
+    - rotameter
+    - conductivity meter
+    - tds meter
+    - pressure gauge
+    - transmitter
+    - control panel
+    - plc
+    - skid
+    - piping
+    - valves
+
+exclude_vendor_content:
+  - vendor_header
+  - vendor_logo
+  - vendor_quotation_number
+  - vendor_bank_details
+  - vendor_account_number
+  - vendor_ifsc
+  - vendor_gstin
+  - vendor_pricing
+  - vendor_cost
+  - vendor_payment_terms
+
+# Optional regex with first capture group; candidates still require human review.
+regex_overrides: {}

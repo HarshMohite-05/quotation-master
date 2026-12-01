@@ -1,0 +1,73 @@
+standard_terms:
+- id: taxes
+  title: Taxes
+  text: 18% GST extra.
+  is_default: true
+  alternatives: []
+  sort_order: 0
+- id: transport
+  title: Transportation
+  text: Included in quoted price
+  is_default: true
+  alternatives:
+  - Included in quoted price
+  - Extra at actual cost
+  sort_order: 10
+- id: packing
+  title: Packaging and Forwarding
+  text: Inclusive in the quoted price
+  is_default: true
+  alternatives: []
+  sort_order: 20
+- id: erection
+  title: Erection, Commissioning & Supervision
+  text: Unskilled labour for site fabrication (if any) & pre-commissioning to be provided
+    by client.
+  is_default: true
+  alternatives: []
+  sort_order: 30
+- id: payment
+  title: Payment Terms
+  text: 50% advance along with Purchase Order; 40% before delivery of the system;
+    10% after successful installation of the system.
+  is_default: true
+  alternatives:
+  - 50% advance along with Purchase Order; 40% before delivery of the system; 10%
+    after successful installation of the system.
+  - 50% advance with PO; 50% after delivery.
+  - 100% advance.
+  sort_order: 40
+- id: delivery
+  title: Delivery
+  text: 3–4 weeks from date of receipt of Purchase Order or advance payment, whichever
+    is later.
+  is_default: true
+  alternatives:
+  - 3–4 weeks from date of receipt of Purchase Order or advance payment, whichever
+    is later.
+  - 12–14 days from date of PO and advance.
+  sort_order: 50
+- id: validity
+  title: Validity
+  text: 30 days from the date of offer.
+  is_default: true
+  alternatives: []
+  sort_order: 60
+- id: warranty
+  title: Standard Warranty
+  text: 12 months from date of installation.
+  is_default: true
+  alternatives: []
+  sort_order: 70
+- id: installation
+  title: Installation
+  text: Inclusive
+  is_default: true
+  alternatives: []
+  sort_order: 80
+- id: extended
+  title: Extended Warranty
+  text: ''
+  is_default: false
+  alternatives: []
+  sort_order: 90

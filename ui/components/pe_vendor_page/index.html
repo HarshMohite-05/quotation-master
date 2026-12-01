@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif}#root{height:680px;overflow:auto;background:#dde5ea;padding:12px}.page{position:relative;width:100%;background:white;margin-bottom:14px;box-shadow:0 2px 8px #94a3b8}.page>img{display:block;width:100%;height:auto}.outline{position:absolute;border:1px solid transparent;background:transparent;padding:0;cursor:pointer;border-radius:2px}.outline:hover,.outline:focus,.outline.selected{border:2px solid #16a99c;background:rgba(22,169,156,.06)}.outline.locked{background:rgba(100,116,139,.1)}.label{display:none;position:absolute;right:0;top:0;background:#119e91;color:white;padding:5px 8px;font-size:12px;white-space:nowrap;border-radius:3px}.outline:hover .label,.outline:focus .label,.outline.selected .label{display:block}.outline.locked .label{background:#64748b}.page-number{position:absolute;bottom:2px;right:3px;color:#475569;font-size:10px}
+</style></head><body><div id="root"></div><script>
+const send=(type,extra={})=>window.parent.postMessage({isStreamlitMessage:true,type,...extra},'*');
+let signature='';
+window.addEventListener('message',event=>{
+ if(event.data.type!=='streamlit:render')return;
+ const args=event.data.args;
+ const pages=args.pages||[{image:args.image,width:args.width,height:args.height,regions:args.regions}];
+ const root=document.getElementById('root');const scroll=root.scrollTop;
+ const sig=JSON.stringify([pages.map(p=>[p.page,p.image,p.regions]),args.selected,args.mode]);
+ if(sig===signature)return;signature=sig;root.replaceChildren();
+ for(const source of pages){
+  const page=document.createElement('div');page.className='page';root.appendChild(page);
+  const img=document.createElement('img');img.src=source.image;img.alt='Original vendor quotation page '+(source.page||'');img.style.aspectRatio=source.width+'/'+source.height;page.appendChild(img);
+  for(const region of source.regions||[]){
+   const button=document.createElement('button');button.type='button';button.className='outline'+(region.locked?' locked':'')+(args.selected===region.id?' selected':'');
+   const [x0,y0,x1,y1]=region.bbox;Object.assign(button.style,{left:x0/source.width*100+'%',top:y0/source.height*100+'%',width:(x1-x0)/source.width*100+'%',height:Math.max(12,y1-y0)/source.height*100+'%'});
+   const picking=args.mode==='pick';const action=region.locked?'Inspect':(picking?'Add':'Inspect');
+   button.title=region.locked?'Locked — your own pages replace this':region.title;button.setAttribute('aria-label',action+' '+region.title);
+   const label=document.createElement('span');label.className='label';label.textContent=region.locked?'🔒 Your own pages replace this':(picking?'+ Add':'Inspect');button.appendChild(label);
+   button.onclick=()=>send('streamlit:setComponentValue',{value:{block_id:region.id,action:region.locked?'inspect':(picking?'add':'inspect'),nonce:Date.now()},dataType:'json'});page.appendChild(button);
+  }
+ }
+ root.scrollTop=scroll;send('streamlit:setFrameHeight',{height:685});
+});
+send('streamlit:componentReady',{apiVersion:1});
+</script></body></html>

@@ -1,0 +1,26 @@
+sop:
+  quotation_number_pattern: "{prefix}/{city}/{fy}/{seq:04d}"
+  date_format: "%d %B %Y"
+  default_validity_days: 30
+  tax_rates: [0, 5, 12, 18, 28]
+  default_tax_rate: 18
+  currency: INR
+  currency_symbol: "₹"
+  styling:
+    primary_color: "#004B87"
+    secondary_color: "#00A3E0"
+    dark_color: "#1E293B"
+    font_family: "Calibri"
+  plant_categories:
+    - Reverse Osmosis (RO) Plant
+    - Demineralization (DM) Plant
+    - Water Softening Plant
+    - Ultrafiltration (UF) System
+    - Effluent Treatment Plant (ETP)
+    - Sewage Treatment Plant (STP)
+    - Water Treatment Plant (WTP)
+    - Multi-Grade / Dual Media Filter
+    - Activated Carbon Filter
+    - Chemical Dosing Skid
+    - Demineralizer Mixed Bed Unit
+    - Spares & Consumables

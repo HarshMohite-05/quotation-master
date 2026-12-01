@@ -1,0 +1,44 @@
+roles:
+  employee:
+    label: Employee / Sales
+    permissions:
+      - quotation.create
+      - quotation.view_own
+      - quotation.edit_own
+      - quotation.download
+      - quotation.history
+      - quotation.revision
+  director:
+    label: Director
+    permissions:
+      - quotation.view_all
+      - quotation.download
+      - quotation.history
+      - admin.employees
+      - admin.templates
+      - admin.seals
+      - admin.signatures
+      - admin.images
+      - admin.terms
+      - admin.register
+      - admin.audit_log
+  admin:
+    label: Administrator
+    permissions:
+      - quotation.create
+      - quotation.view_own
+      - quotation.edit_own
+      - quotation.view_all
+      - quotation.edit_all
+      - quotation.download
+      - quotation.history
+      - quotation.revision
+      - quotation.approve
+      - admin.employees
+      - admin.templates
+      - admin.seals
+      - admin.signatures
+      - admin.images
+      - admin.terms
+      - admin.register
+      - admin.audit_log

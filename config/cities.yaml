@@ -1,0 +1,27 @@
+cities:
+  mumbai:
+    id: mumbai
+    label: Mumbai
+    state: Maharashtra
+    pincode: ''
+    template: templates/mumbai/base.docx
+    manifest: templates/mumbai/manifest.yaml
+    seal: assets/seals/mumbai.png
+    office_address: ''
+    phone: ''
+    email: ''
+    prefix_code: MUM
+    gstin: ''
+  ahmedabad:
+    id: ahmedabad
+    label: Ahmedabad
+    state: Gujarat
+    pincode: ''
+    template: templates/ahmedabad/base.docx
+    manifest: templates/ahmedabad/manifest.yaml
+    seal: assets/seals/ahmedabad.png
+    office_address: ''
+    phone: ''
+    email: ''
+    prefix_code: AHM
+    gstin: ''
