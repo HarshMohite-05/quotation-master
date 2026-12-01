@@ -1,1 +1,7 @@
 employee_id,email,full_name,role,city
+D001,manav@nirmaanwatertech.com,Manav Shah,director,
+D002,neer@nirmaanwatertech.com,Neer Savla,director,
+EMP001,service.mum@nirmaanwatertech.com,Mahesh Kavadkar,employee,
+EMP002,info@nirmaanwatertech.com,Ritesh Dantani,employee,
+EMP003,payalkadam0430@gmail.com,Payal Kadam,admin,
+EMP004,sales@nirmaanwatertech.com,Shubham Singh,employee,
