@@ -1,0 +1,14 @@
+name: Ahmedabad Base Letterhead
+city: ahmedabad
+template_file: base.docx
+seal_file: ../../assets/seals/ahmedabad.png
+margins:
+  top: 1.0
+  bottom: 1.0
+  left: 0.8
+  right: 0.8
+primary_color: "#004B87"
+office_address: "TF-304, Titanium City Centre, Anandnagar Road, Prahladnagar, Ahmedabad, Gujarat - 380015"
+phone: "+91 79 4900 5678"
+email: ahmedabad@nirmaanwatertech.com
+gstin: 24AABCN1234M1Z8

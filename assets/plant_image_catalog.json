@@ -1,0 +1,77 @@
+[
+  {
+    "id": "ro_plant_5000lph",
+    "name": "RO Plant - 5000 LPH Skid Mounted",
+    "category": "Reverse Osmosis (RO) Plant",
+    "plant_type": "Reverse Osmosis (RO) Plant",
+    "capacity_range": "5000 LPH",
+    "description": "Industrial quality RO Plant - 5000 LPH Skid Mounted engineered by Nirmaan WaterTech Solutions.",
+    "tags": [
+      "reverse osmosis (ro) plant",
+      "skid",
+      "industrial",
+      "water treatment"
+    ],
+    "file_path": "assets/plant_images/ro_plant_5000lph.png"
+  },
+  {
+    "id": "dm_plant_two_bed",
+    "name": "DM Plant - Two Bed (Cation-Anion)",
+    "category": "Demineralization (DM) Plant",
+    "plant_type": "Demineralization (DM) Plant",
+    "capacity_range": "10 m3/hr",
+    "description": "Industrial quality DM Plant - Two Bed (Cation-Anion) engineered by Nirmaan WaterTech Solutions.",
+    "tags": [
+      "demineralization (dm) plant",
+      "skid",
+      "industrial",
+      "water treatment"
+    ],
+    "file_path": "assets/plant_images/dm_plant_two_bed.png"
+  },
+  {
+    "id": "softener_automatic",
+    "name": "Automatic Water Softening System",
+    "category": "Water Softening Plant",
+    "plant_type": "Water Softening Plant",
+    "capacity_range": "15 m3/hr",
+    "description": "Industrial quality Automatic Water Softening System engineered by Nirmaan WaterTech Solutions.",
+    "tags": [
+      "water softening plant",
+      "skid",
+      "industrial",
+      "water treatment"
+    ],
+    "file_path": "assets/plant_images/softener_automatic.png"
+  },
+  {
+    "id": "uf_system_hollow_fiber",
+    "name": "Ultrafiltration System Skid",
+    "category": "Ultrafiltration (UF) System",
+    "plant_type": "Ultrafiltration (UF) System",
+    "capacity_range": "20 m3/hr",
+    "description": "Industrial quality Ultrafiltration System Skid engineered by Nirmaan WaterTech Solutions.",
+    "tags": [
+      "ultrafiltration (uf) system",
+      "skid",
+      "industrial",
+      "water treatment"
+    ],
+    "file_path": "assets/plant_images/uf_system_hollow_fiber.png"
+  },
+  {
+    "id": "chemical_dosing_skid",
+    "name": "Multi-Chemical Dosing Skid",
+    "category": "Chemical Dosing Skid",
+    "plant_type": "Chemical Dosing Skid",
+    "capacity_range": "5-50 LPH",
+    "description": "Industrial quality Multi-Chemical Dosing Skid engineered by Nirmaan WaterTech Solutions.",
+    "tags": [
+      "chemical dosing skid",
+      "skid",
+      "industrial",
+      "water treatment"
+    ],
+    "file_path": "assets/plant_images/chemical_dosing_skid.png"
+  }
+]

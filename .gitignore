@@ -23,9 +23,6 @@ output/
 *.xlsx
 *.xls
 *.xlsm
-reference_documents/
-assets/
-templates/
 
 # Storage & Uploads
 storage_data/

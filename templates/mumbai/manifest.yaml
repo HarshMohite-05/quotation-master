@@ -1,0 +1,14 @@
+name: Mumbai Base Letterhead
+city: mumbai
+template_file: base.docx
+seal_file: ../../assets/seals/mumbai.png
+margins:
+  top: 1.0
+  bottom: 1.0
+  left: 0.8
+  right: 0.8
+primary_color: "#004B87"
+office_address: "B-402, Trade Link Park, Kanjurmarg West, Mumbai, Maharashtra - 400072"
+phone: "+91 22 2850 1234"
+email: mumbai@nirmaanwatertech.com
+gstin: 27AABCN1234M1Z5
