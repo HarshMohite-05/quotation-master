@@ -13,7 +13,7 @@ for directory in ['ai','config','database','documents','extraction','models','qu
         if source.is_file() and source.suffix in {'.py','.yaml','.sql','.md','.txt','.html','.css','.js'} and '__pycache__' not in source.parts:
             target=args.destination/source.relative_to(ROOT)
             target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
-for name in ['app.py','legacy_app.py','.dockerignore','.gitignore','README.md','requirements.txt','requirements.lock.txt','packages.txt','Dockerfile']:
+for name in ['app.py','streamlit_app.py','legacy_app.py','.dockerignore','.gitignore','README.md','requirements.txt','requirements.lock.txt','packages.txt','Dockerfile']:
     shutil.copy2(ROOT/name,args.destination/name)
 # Frontend source is allowlisted explicitly; never copy node_modules or builds.
 for name in ['package.json', 'package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.ts']:

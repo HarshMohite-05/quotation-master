@@ -15,6 +15,8 @@ Open **http://localhost:8501** in your browser. Sign in with your employee ID or
 
 For an existing installation, normal startup does not require employee import, database initialization, or demo-data scripts.
 
+For Streamlit hosting, select branch `main` and set the main file path to `streamlit_app.py`. This entry point runs the same original interface as `app.py`.
+
 ## Optional full-stack application (FastAPI + React)
 
 The React and FastAPI version is available separately. The original Streamlit interface is the default. Both use the same configured database and storage.
