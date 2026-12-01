@@ -20,3 +20,5 @@ def init() -> None:
     from database.connection import init_schema
 
     init_schema()
+    from services.account_bootstrap import bootstrap_accounts
+    bootstrap_accounts()

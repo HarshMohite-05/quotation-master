@@ -10,6 +10,8 @@ theme.apply()
 @st.cache_resource
 def _bootstrap() -> bool:
     init_schema()
+    from services.account_bootstrap import bootstrap_accounts
+    bootstrap_accounts()
     return True
 
 

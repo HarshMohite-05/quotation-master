@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -31,7 +32,18 @@ def get_secret(key: str, default: Any = None) -> Any:
     """Retrieve an environment setting, then local TOML, then the default."""
     if key in os.environ:
         return os.environ[key]
-    return _local_secrets().get(key, default)
+    local = _local_secrets()
+    if key in local:
+        return local[key]
+    # Community Cloud manages st.secrets; its file need not be under BASE_DIR.
+    # Reuse the UI's imported module so the API does not require Streamlit.
+    streamlit = sys.modules.get("streamlit")
+    if streamlit is not None:
+        try:
+            return streamlit.secrets[key]
+        except (FileNotFoundError, KeyError):
+            pass
+    return default
 
 
 @lru_cache(maxsize=None)

@@ -17,6 +17,8 @@ For an existing installation, normal startup does not require employee import, d
 
 For Streamlit hosting, select branch `main` and set the main file path to `streamlit_app.py`. This entry point runs the same original interface as `app.py`.
 
+A new hosted database has no local employee accounts. Add private `[[BOOTSTRAP_EMPLOYEES]]` tables in the Streamlit app's Secrets settings, using the fields shown in `.streamlit/secrets.toml.example`. At startup the app imports these accounts only when the users table is empty. Supply bcrypt password hashes rather than plaintext passwords. Existing passwords and accounts remain unchanged. Keep this configuration out of GitHub.
+
 ## Optional full-stack application (FastAPI + React)
 
 The React and FastAPI version is available separately. The original Streamlit interface is the default. Both use the same configured database and storage.
