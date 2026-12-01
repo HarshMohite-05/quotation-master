@@ -1,1 +1,4 @@
-company_name,contact_person,email,phone,address,city,state,pincode,gstin
+company_name,contact_person,email,phone,address,city,state,pincode,gstin,notes
+Apex Pharmaceuticals Ltd,Dr. Alok Verma,purchase@apexpharma.com,9820012345,"Plot 45, MIDC Industrial Area",Mumbai,Maharashtra,400093,27AABCA1111A1Z1,"Pharma water requirement"
+Gujarat DyeChem Industries,Suresh Patel,spatel@dyechem.in,9898012345,"Block 12, GIDC Estate, Vatva",Ahmedabad,Gujarat,382445,24AABCD2222B1Z2,"ETP and RO recycling"
+Zenith Beverage Bottlers,Manish Mehta,mmehta@zenithbev.com,9811054321,"Sector 18, Industrial Zone",Pune,Maharashtra,411019,27AABCZ3333C1Z3,"Mineral water plant"

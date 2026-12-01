@@ -1,0 +1,43 @@
+{
+  "snapshot": {
+    "quotation_format": "commercial",
+    "subject": "Commercial Offer for Water Treatment System",
+    "project_description": "Comprehensive design, engineering, equipment supply, and commissioning of turnkey industrial water purification facility.",
+    "technical_summary": "System incorporates multi-barrier filtration, heavy metal remediation, continuous electrodeionization (EDI), and automated distribution loop meeting IS 10500 / USP standards.",
+    "commercial": {
+      "pricing_type": "lump_sum",
+      "total_amount": "1250000.00",
+      "tax_percent": "18.00"
+    },
+    "custom_sections": [
+      {
+        "title": "Commercial Milestone Schedule",
+        "content": "\u2022 Milestone 1: 30% advance on PO issuance\n\u2022 Milestone 2: 50% on readiness of major equipment prior to dispatch\n\u2022 Milestone 3: 10% on physical delivery at project site\n\u2022 Milestone 4: 10% against final commissioning handover or 30 days from delivery",
+        "order": 1
+      }
+    ],
+    "pricing": {
+      "overall_discount": "0.00",
+      "additional_charges": "0.00"
+    },
+    "signatory": {
+      "name": "Harsh Mohite",
+      "designation": "Director - Technical & Operations"
+    }
+  },
+  "items": [
+    {
+      "item_type": "pricing",
+      "sr_no": 1,
+      "item_name": "Turnkey Industrial Water Purification System",
+      "description": "Comprehensive engineering, skid fabrication, automated control instrumentation, valves, and commissioning supervision as per agreed specifications.",
+      "quantity": "1",
+      "unit": "Job / Lot",
+      "rate": "1250000.00",
+      "discount_percent": "0.00",
+      "tax_percent": "18.00",
+      "amount": "1250000.00",
+      "remarks": "Ex-works basis"
+    }
+  ]
+}

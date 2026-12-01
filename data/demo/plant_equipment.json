@@ -1,0 +1,161 @@
+{
+  "snapshot": {
+    "quotation_format": "plant_equipment",
+    "subject": "Quotation for Industrial Water Treatment Plant",
+    "technical": {
+      "plant_name": "Reverse Osmosis (RO) Plant",
+      "capacity": "5000 LPH",
+      "application": "Process / Boiler Feed Water Treatment",
+      "process": "Dual Media Filtration -> Antiscalant Dosing -> 5-Micron Cartridge -> High Pressure RO Desalination",
+      "design_parameters": {
+        "raw_water_tds": "1500 ppm",
+        "product_water_tds": "< 50 ppm",
+        "recovery_rate": "65-70%",
+        "operating_pressure": "14-16 kg/cm2",
+        "moc_high_pressure": "SS 316",
+        "moc_low_pressure": "UPVC / CPVC",
+        "feed_flow_rate": "7.5 m3/hr",
+        "permeate_flow_rate": "5.0 m3/hr",
+        "reject_flow_rate": "2.5 m3/hr",
+        "power_requirement": "7.5 HP, 415V, 3 Phase, 50 Hz"
+      }
+    },
+    "scope": {
+      "scope_of_supply": "Design, engineering, manufacturing, supply, testing, and supervision of installation & commissioning of the complete Skid-Mounted Water Treatment Plant as per specifications.",
+      "inclusions": "Pre-filtration system, high-pressure pump, membrane pressure vessels, reverse osmosis membranes, instrumentation & control panel, skid frame, inter-connecting piping, valves, and clean-in-place (CIP) ports.",
+      "exclusions": "All civil foundations, raw water feed pumping up to inlet flange, treated water storage tanks, power supply cabling up to main control panel, plant lighting, and drain trench.",
+      "customer_scope": "Continuous supply of raw water and electric power during erection and trial run; civil construction and equipment unloading.",
+      "installation_commissioning": "Supervision of installation, testing, and commissioning will be provided by Nirmaan WaterTech engineers."
+    },
+    "plant_image": {
+      "id": "ro_plant_5000lph",
+      "name": "RO Plant - 5000 LPH Skid Mounted",
+      "path": "assets/plant_images/ro_plant_5000lph.png"
+    },
+    "custom_sections": [],
+    "pricing": {
+      "overall_discount": "0.00",
+      "additional_charges": "0.00"
+    },
+    "signatory": {
+      "name": "Harsh Mohite",
+      "designation": "Director - Technical & Operations"
+    }
+  },
+  "items": [
+    {
+      "item_type": "equipment",
+      "sr_no": 1,
+      "item_name": "Raw Water Feed Pump",
+      "description": "Centrifugal horizontal pump, SS304 impeller, with TEFC IE3 motor",
+      "make": "Grundfos / CRI",
+      "model": "CR 10-6",
+      "quantity": "1 + 1",
+      "unit": "Sets",
+      "remarks": "Working + Standby"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 2,
+      "item_name": "Dual Media Multi-Grade Filter",
+      "description": "FRP vessel 24\" x 72\" with Multi-port valve, gravel, pebbles, and graded silica sand media",
+      "make": "Pentair / AGI",
+      "model": "FRP 2472",
+      "quantity": "1",
+      "unit": "No",
+      "remarks": "Auto-backwash valve"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 3,
+      "item_name": "Antiscalant Chemical Dosing System",
+      "description": "Electronic metering dosing pump 0-6 LPH with 100L HDPE chemical tank",
+      "make": "Milton Roy / Edose",
+      "model": "LMI-P053",
+      "quantity": "1",
+      "unit": "Set",
+      "remarks": "Complete with level switch"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 4,
+      "item_name": "Micron Cartridge Filter Housing",
+      "description": "SS316 housing with 5 x 20\" spun bonded polypropylene 5-micron filter cartridges",
+      "make": "Nirmaan Standard",
+      "model": "SS316 5x20",
+      "quantity": "1",
+      "unit": "No",
+      "remarks": "Pressure gauge on inlet & outlet"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 5,
+      "item_name": "High Pressure RO Feed Pump",
+      "description": "Vertical multistage centrifugal pump, SS316 wetted parts",
+      "make": "Grundfos / CNP",
+      "model": "CRN 5-24",
+      "quantity": "1",
+      "unit": "No",
+      "remarks": "Equipped with dry run protection"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 6,
+      "item_name": "RO Membrane Elements",
+      "description": "High rejection polyamide thin-film composite 8040 elements (99.7% nominal salt rejection)",
+      "make": "Hydranautics / Dupont FilmTec",
+      "model": "CPA3 / BW30-400",
+      "quantity": "4",
+      "unit": "Nos",
+      "remarks": "Mounted in FRP pressure vessels"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 7,
+      "item_name": "FRP Membrane Pressure Vessels",
+      "description": "FRP 8\" x 2-element, 400 PSI rating, multi-port end cap design",
+      "make": "CodeLine / Pentair",
+      "model": "80S30-2",
+      "quantity": "2",
+      "unit": "Nos",
+      "remarks": "ASME Sec X compliant"
+    },
+    {
+      "item_type": "equipment",
+      "sr_no": 8,
+      "item_name": "Electrical Control Panel & Instrumentation",
+      "description": "Microprocessor/PLC panel with digital TDS/Conductivity meters, rotameters, pressure transmitters",
+      "make": "Nirmaan / Schneider / Aster",
+      "model": "AUTO-RO-CP",
+      "quantity": "1",
+      "unit": "Lot",
+      "remarks": "IP55 powder coated enclosure"
+    },
+    {
+      "item_type": "pricing",
+      "sr_no": 1,
+      "item_name": "Design, Supply & Fabrication of 5000 LPH RO System Skid",
+      "description": "Complete skid-mounted 5000 LPH RO plant including pre-treatment filters, high-pressure pump, membrane elements, pressure vessels, instrumentation and control panel as detailed in technical specifications.",
+      "quantity": "1",
+      "unit": "Lot",
+      "rate": "685000.00",
+      "discount_percent": "0.00",
+      "tax_percent": "18.00",
+      "amount": "685000.00",
+      "remarks": "Ex-works pricing"
+    },
+    {
+      "item_type": "pricing",
+      "sr_no": 2,
+      "item_name": "Supervision of Erection, Testing & Commissioning",
+      "description": "Deputation of skilled commissioning engineers for site erection supervision, loop checking, system flushing, membrane loading, and performance guarantee run.",
+      "quantity": "1",
+      "unit": "Lot",
+      "rate": "45000.00",
+      "discount_percent": "0.00",
+      "tax_percent": "18.00",
+      "amount": "45000.00",
+      "remarks": "Boarding/lodging client scope"
+    }
+  ]
+}

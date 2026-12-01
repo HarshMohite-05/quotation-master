@@ -1,0 +1,73 @@
+{
+  "snapshot": {
+    "quotation_format": "miscellaneous",
+    "subject": "Quotation for Water Treatment Consumables & Spare Parts",
+    "custom_sections": [
+      {
+        "title": "Technical Note",
+        "content": "All chemical formulations supplied are food-grade/NSF certified where applicable. High-purity ion exchange resins are pre-conditioned. Membrane elements are shipped in factory sealed preservative bags.",
+        "order": 1
+      },
+      {
+        "title": "Storage & Handling Instructions",
+        "content": "Chemical drums must be stored under covered shade between 10\u00b0C and 35\u00b0C away from direct sunlight. Resins must be prevented from freezing or desiccation.",
+        "order": 2
+      }
+    ],
+    "pricing": {
+      "overall_discount": "0.00",
+      "additional_charges": "0.00"
+    },
+    "signatory": {
+      "name": "Harsh Mohite",
+      "designation": "Director - Technical & Operations"
+    }
+  },
+  "items": [
+    {
+      "item_type": "pricing",
+      "sr_no": 1,
+      "item_name": "Antiscalant Chemical (NWT-SCALE-200)",
+      "description": "High performance broad spectrum RO antiscalant and antifoulant for silica and calcium sulfate control. 25 Kg HDPE drum.",
+      "make": "Nirmaan AquaChem",
+      "model": "NWT-200",
+      "quantity": "4",
+      "unit": "Drums (100 Kg)",
+      "rate": "14500.00",
+      "discount_percent": "5.00",
+      "tax_percent": "18.00",
+      "amount": "55100.00",
+      "remarks": "Ex-stock delivery"
+    },
+    {
+      "item_type": "pricing",
+      "sr_no": 2,
+      "item_name": "Strong Acid Cation Resin (Na+ form)",
+      "description": "Gel type high capacity polystyrene sulfonate exchange resin for water softening, 25 Liter bag.",
+      "make": "Thermax / Ion Exchange",
+      "model": "T-42 / 225-Na",
+      "quantity": "10",
+      "unit": "Bags (250 L)",
+      "rate": "4200.00",
+      "discount_percent": "0.00",
+      "tax_percent": "18.00",
+      "amount": "42000.00",
+      "remarks": "Standard packaging"
+    },
+    {
+      "item_type": "pricing",
+      "sr_no": 3,
+      "item_name": "5-Micron Spun PP Filter Cartridges 20\" Jumbo",
+      "description": "Polypropylene depth filter cartridge 20\" length x 4.5\" outer diameter for sediment removal.",
+      "make": "Nirmaan Standard",
+      "model": "PP-20J-5M",
+      "quantity": "24",
+      "unit": "Nos",
+      "rate": "650.00",
+      "discount_percent": "0.00",
+      "tax_percent": "18.00",
+      "amount": "15600.00",
+      "remarks": "Carton of 24"
+    }
+  ]
+}

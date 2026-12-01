@@ -1,0 +1,38 @@
+[
+  {
+    "company_name": "Apex Pharmaceuticals Ltd",
+    "contact_person": "Dr. Alok Verma",
+    "email": "purchase@apexpharma.com",
+    "phone": "+91 98200 12345",
+    "address": "Plot 45, MIDC Industrial Area, Andheri East",
+    "city": "Mumbai",
+    "state": "Maharashtra",
+    "pincode": "400093",
+    "gstin": "27AABCA1111A1Z1",
+    "notes": "High purity purified water system requirement"
+  },
+  {
+    "company_name": "Gujarat DyeChem Industries",
+    "contact_person": "Suresh Patel",
+    "email": "spatel@dyechem.in",
+    "phone": "+91 98980 12345",
+    "address": "Block 12, GIDC Chemical Zone, Vatva",
+    "city": "Ahmedabad",
+    "state": "Gujarat",
+    "pincode": "382445",
+    "gstin": "24AABCD2222B1Z2",
+    "notes": "Effluent treatment and ZLD recycling"
+  },
+  {
+    "company_name": "Zenith Beverage Bottlers",
+    "contact_person": "Manish Mehta",
+    "email": "mmehta@zenithbev.com",
+    "phone": "+91 98110 54321",
+    "address": "Gat No. 120, Chakan Industrial Area",
+    "city": "Pune",
+    "state": "Maharashtra",
+    "pincode": "410501",
+    "gstin": "27AABCZ3333C1Z3",
+    "notes": "Packaged drinking water RO system"
+  }
+]
