@@ -71,8 +71,10 @@ MIN_PASSWORD_LENGTH = int(get_secret("MIN_PASSWORD_LENGTH", 8))
 # AI Provider
 GROQ_API_KEY = get_secret("GROQ_API_KEY", None)
 GEMINI_API_KEY = get_secret("GEMINI_API_KEY", None)
+OPENAI_API_KEY = get_secret("OPENAI_API_KEY", None)
 AI_PROVIDER = str(get_secret("AI_PROVIDER", "groq")).strip().lower()
 GEMINI_MODEL = get_secret("GEMINI_MODEL", "gemini-3.8-flash")
+OPENAI_MODEL = get_secret("OPENAI_MODEL", "gpt-6-luna")
 AI_MODEL = get_secret("AI_MODEL", "openai/gpt-oss-20b")
 
 # Storage

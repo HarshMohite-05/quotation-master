@@ -18,7 +18,7 @@ def extract_with_ai_assistance(raw_text: str) -> Optional[dict[str, Any]]:
 def extract_with_ai_diagnostics(raw_text: str) -> tuple[Optional[dict[str, Any]], str]:
     """Uses LLM to assist with structured extraction when direct heuristics are incomplete."""
     if not default_ai_client.is_available:
-        return None, "AI is not configured. Set GROQ_API_KEY in .streamlit/secrets.toml and restart the app."
+        return None, "AI is not configured. Set the API key for AI_PROVIDER in .streamlit/secrets.toml and restart the app."
     if not raw_text.strip():
         return None, "No readable source text is available. Check the uploaded document or enter fields manually."
 

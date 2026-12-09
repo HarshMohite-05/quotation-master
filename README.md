@@ -121,7 +121,7 @@ Environment variables take priority over Streamlit secrets, followed by applicat
 | `DATABASE_URL` | SQLite or PostgreSQL connection |
 | `STORAGE_ROOT` | Uploaded files, generated documents, and saved assets |
 | `LIBREOFFICE_PATH` | LibreOffice executable; common install locations are detected automatically |
-| `GROQ_API_KEY`, `AI_MODEL` | Optional AI provider configuration |
+| `AI_PROVIDER`, `GROQ_API_KEY`, `AI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional AI provider configuration |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Password recovery email configuration |
 | `config/company.yaml` | Company identity and details |
 | `config/cities.yaml` | Office details, Word templates, and seals |
@@ -141,20 +141,22 @@ An existing installation may instead use `nirmaan.db` and `storage_data/` inside
 
 ## Quotation workflows
 
-### Gemini AI configuration
+### AI provider configuration
 
-The AI checks support Groq or Google Gemini. To use Gemini, edit these existing
-top-level entries in `.streamlit/secrets.toml` (not the example file):
+The AI checks support Groq, Google Gemini or OpenAI. To use OpenAI GPT-6 Luna,
+set these top-level entries in `.streamlit/secrets.toml` (not the example file),
+or in the Streamlit Cloud app's secrets:
 
 ```toml
-AI_PROVIDER = "gemini"
-GEMINI_API_KEY = "your-private-api-key"
-GEMINI_MODEL = "gemini-3.8-flash"
+AI_PROVIDER = "openai"
+OPENAI_API_KEY = "your-private-api-key"
+OPENAI_MODEL = "gpt-6-luna"
 ```
 
-Obtain a key from Google AI Studio. Restart the app after changing provider or
+For Gemini use `AI_PROVIDER = "gemini"` with `GEMINI_API_KEY` and `GEMINI_MODEL`
+(key from Google AI Studio). Restart the app after changing provider or
 credentials. Environment variables with the same names override this file.
-`AI_MODEL` continues to configure Groq; `GEMINI_MODEL` configures Gemini.
+`AI_MODEL` configures Groq, `GEMINI_MODEL` Gemini and `OPENAI_MODEL` OpenAI.
 Never commit the secrets file or paste the key into chat.
 
 ### Commercial and Miscellaneous
