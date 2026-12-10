@@ -6,16 +6,18 @@ from ai.pe_proofreading import word_diff
 
 def render(snapshot):
     with st.expander('Final professional quotation review',expanded=True):
-        st.caption('Check British English, wording, punctuation, units and consistency. Technical values, brands, materials and conditions are preserved. Review and apply clear corrections below; uncertain details are listed separately. Export applies the client-ready document formatting.')
+        st.caption('Check quotation wording and units. The check also turns on the standard Scope of Supply layout in the preview and Word and PDF downloads.')
         for item in clarification_items(snapshot):st.warning(item['label']+': '+item['issue'])
         completed=st.session_state.get('pe_report_completed',{})
         if completed.get('fingerprint')==fingerprint(snapshot):
-            st.success(f"Applied {completed['count']} language corrections. Client-ready formatting is enabled.")
+            st.success(f"Applied {completed['count']} language corrections.")
             for item in completed.get('summary',[]):st.write('• '+item)
             for item in completed.get('clarifications',[]):st.warning(item['label']+': '+item['issue'])
         if st.button('Check complete quotation',key='pe_report_check'):
             snapshot['final_professional_review']=True
             with st.spinner('Checking the completed quotation…'):st.session_state['pe_report_review']=review(snapshot)
+        if snapshot.get('final_professional_review'):
+            st.caption('The standard Scope of Supply layout is enabled. Review any suggested wording changes before applying them.')
         result=st.session_state.get('pe_report_review')
         if not result:return
         if not result['success']:st.info(result['message']);return
@@ -49,5 +51,5 @@ def render(snapshot):
             for key in list(st.session_state):
                 if key.startswith(('pe_flow_agreement_terms_','pe_flow_commercial_terms_','pe_flow_price_')) or key in {'pe_manual_subject_input','pe_passage','pe_greeting'}:st.session_state.pop(key,None)
             st.session_state['pe_report_applied']=len(chosen);st.rerun()
-        if keep.button('Keep my quotation unchanged',key='pe_report_keep'):
+        if keep.button('Keep current wording',key='pe_report_keep'):
             st.session_state.pop('pe_report_review',None);st.rerun()

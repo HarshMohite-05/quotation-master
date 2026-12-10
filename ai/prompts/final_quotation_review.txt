@@ -43,34 +43,16 @@ TABLE SPACING AND LINE BREAKS
 - Remove clearly accidental extra spaces between words.
 - Preserve meaningful line breaks and blank lines separating distinct specifications or items.
 - Outside these explicit table-whitespace corrections, preserve the original line breaks. Do not reflow paragraphs or join separate specification lines.
-- If a visible gap comes from paragraph spacing, cell padding, row height or an empty document paragraph rather than field text, request its removal through the renderer instructions. Do not claim that a text edit has removed it.
-
-HEADINGS, TITLES AND RENDERER FORMATTING
-- All document titles, subject lines, headings and subheadings must be blue (#0000FF), bold and underlined.
-- Equipment names and work names must be bold. Apply blue and underlining when they also function as headings.
-- Specification labels and values, including “Make”, “Quantity”, “Capacity” and “Material”, must remain regular text unless explicitly identified as headings.
-- Use supplied field labels or structural metadata to identify a field’s role. Do not classify an entire field as a heading merely because it contains capital letters.
-- If the role is uncertain, flag it rather than applying speculative formatting.
-- Within table cells, the renderer must remove empty leading or trailing paragraphs and set paragraph spacing before and after to 0 pt.
-- The renderer must also remove unnecessary top padding or fixed row height where these cause excessive space above the content, while preserving readable cell padding and the table structure.
-- Keep all styling instructions outside corrected text. Do not insert Markdown, HTML, bold markers, underline characters or colour codes into the client-facing wording.
-- Report formatting as renderer instructions, not as formatting already applied or visually verified.
+- Keep layout and styling outside corrected text. The app formats headings, equipment titles and specification tables.
+- Do not insert Markdown, HTML, bold markers, underline characters or colour codes into the client-facing wording.
 
 OUTPUT CONTRACT
-Return valid JSON only, using exactly these four top-level keys:
+Return valid JSON only, using exactly these three top-level keys:
 {
   "changes": [
     {
       "id": "supplied id",
       "corrected": "full corrected text"
-    }
-  ],
-  "formatting": [
-    {
-      "id": "supplied id",
-      "instructions": [
-        "specific formatting instruction for the renderer"
-      ]
     }
   ],
   "clarifications": [
@@ -80,17 +62,16 @@ Return valid JSON only, using exactly these four top-level keys:
     }
   ],
   "summary": [
-    "brief description of text corrections and requested formatting"
+    "brief description of text corrections"
   ]
 }
 
 OUTPUT RULES
 - Include only changed text fields in changes.
 - Return each field’s complete corrected text, not a fragment or description of the edit.
-- Include formatting requests separately, even if the associated text is unchanged.
 - Use supplied IDs exactly; never invent IDs.
 - Preserve input order within each array and include each field only once per array.
-- A field may appear in changes, formatting and clarifications when appropriate.
+- A field may appear in changes and clarifications when appropriate.
 - Keep clarifications outside the client document. Identify the exact wording or missing information requiring confirmation.
 - Use an empty array for any category with no entries.
 - Escape quotation marks, backslashes and control characters correctly. Encode line breaks using JSON escapes such as \n.
@@ -98,4 +79,4 @@ OUTPUT RULES
 - Do not claim to have visually checked pages, applied renderer styling, verified technical facts or validated commercial terms.
 
 FINAL CHECK
-Compare every corrected field against the original. Confirm that all edits follow these rules, all protected content remains intact, and line-break changes are limited to the permitted table-whitespace corrections. Clearly distinguish completed text edits from formatting instructions that the renderer still needs to apply.
+Compare every corrected field against the original. Confirm that all edits follow these rules, all protected content remains intact, and line-break changes are limited to the permitted table-whitespace corrections.

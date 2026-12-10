@@ -1,5 +1,6 @@
 """Fast, escaped HTML view of the generated Plant DOCX, with an optional exact PDF view."""
 import base64,io
+import re
 from html import escape
 from docx import Document
 from docx.text.paragraph import Paragraph
@@ -58,8 +59,11 @@ def document_html(data):
         return '<p style="'+style+'">'+(''.join(parts) or '&nbsp;')+'</p>'
     def table(t):
         result=[]
+        border=t._tbl.xpath('./w:tblPr/w:tblBorders/w:insideH/@w:color')
+        border_style=f'border-color:#{border[0]};' if border and re.fullmatch(r'[0-9A-Fa-f]{6}',border[0]) else ''
         for row in t.rows:
             cells=[]
+            height_style=f'height:{row.height.pt:g}pt;' if row.height else ''
             grid_column=int(row._tr.xpath('./w:trPr/w:gridBefore/@w:val')[0]) if row._tr.xpath('./w:trPr/w:gridBefore/@w:val') else 0
             for cell in row._tr.tc_lst:
                 column=grid_column
@@ -90,7 +94,7 @@ def document_html(data):
                 for child in cell:
                     if child.tag==qn('w:p'):contents.append(paragraph(Paragraph(child,c)))
                     elif child.tag==qn('w:tbl'):contents.append(table(Table(child,c)))
-                cells.append(f'<td style="{background}" colspan="{int(span[0]) if span else 1}" rowspan="{rs}">'+''.join(contents)+'</td>')
+                cells.append(f'<td style="{background}{border_style}{height_style}" colspan="{int(span[0]) if span else 1}" rowspan="{rs}">'+''.join(contents)+'</td>')
             result.append('<tr>'+''.join(cells)+'</tr>')
         widths=[column.width or 1 for column in t.columns]
         columns='<colgroup>'+''.join(f'<col style="width:{width/sum(widths)*100:.2f}%">' for width in widths)+'</colgroup>'
@@ -103,4 +107,4 @@ def document_html(data):
         elif child.tag==qn('w:tbl'):pages[-1].append(table(Table(child,doc._body)))
     header=''.join(paragraph(p) for p in doc.sections[0].header.paragraphs)
     footer=''.join(paragraph(p) for p in doc.sections[0].footer.paragraphs)
-    return '''<style>body{margin:0;background:#dce4e9}.paper{background:white;margin:12px auto;padding:28px 32px;min-height:650px;font:12pt "Times New Roman",serif;color:black;box-shadow:0 2px 8px #9aa7b3}.paper p{margin:0 0 7px;white-space:normal;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0}td{border:1px solid #777;padding:4px 6.67px;vertical-align:middle;height:29.1px;overflow-wrap:anywhere}td p{margin:0!important}.header,.footer{font-size:9pt}.footer{margin-top:25px}</style>'''+''.join('<div class="paper"><div class="header">'+header+'</div>'+''.join(p)+'<div class="footer">'+footer+'</div></div>' for p in pages)
+    return '''<style>body{margin:0;background:#dce4e9}.paper{background:white;margin:12px auto;padding:28px 32px;min-height:650px;font:12pt "Times New Roman",serif;color:black;box-shadow:0 2px 8px #9aa7b3}.paper p{margin:0 0 7px;white-space:normal;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;table-layout:fixed;margin:8px 0}td{border:1px solid #777;padding:3pt 5pt;vertical-align:middle;overflow-wrap:anywhere}.paper td p{margin:0}.header,.footer{font-size:9pt}.footer{margin-top:25px}</style>'''+''.join('<div class="paper"><div class="header">'+header+'</div>'+''.join(p)+'<div class="footer">'+footer+'</div></div>' for p in pages)
