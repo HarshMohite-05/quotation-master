@@ -8,8 +8,6 @@ from services.calculations import to_decimal,amount_in_words_inr,calculate_line_
 def _terms(snapshot,kind,defaults):
     rows=snapshot.setdefault(kind,copy.deepcopy(defaults))
     for index,row in enumerate(rows):
-        if kind=='agreement_terms' and (row.get('id')=='force_majeure' or row.get('title','').strip()=='Force Majeure'):
-            row['title']='Force Measures'
         key='pe_flow_'+kind+'_'+str(row.get('uid') or row.get('id') or index)
         row['selected']=st.checkbox(row.get('title','Term'),value=row.get('selected',True),key=key+'_selected')
         if not row['selected']:continue

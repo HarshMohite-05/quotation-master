@@ -5,29 +5,59 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+from docx.table import Table
 from documents.pe_formatting import (
-    format_table, keep_small_table_together,
+    format_paragraph, format_table, keep_small_table_together,
     remove_empty_cell_paragraphs,
 )
 from services.quotation_polish import normalise_text
 
 LABELS=r'(?:Make|Type|Material|MOC|Flow|Head|Capacity|Size|Includes|Model|Motor Make|Spacing|Length|Operation|Media|Speed|Housing|Wiring|Valves|Header|Accessories|Remarks)'
+SCOPE_TITLE = re.compile(
+    r'(?:\d+(?:\.\d+)*[.)]?\s+)?(?:equipment\s+)?(?:scope of supply|supply scope)'
+    r'(?:\s+(?:for\s+.+|[&/]\s*technical specifications))?\s*[.:]?',
+    re.I,
+)
+SPEC_LINE = re.compile(r'^[^:\n]{1,45}:')
+INLINE_SPEC = re.compile(
+    r'[ \t]+(?=(?:(?:motor|blower|basket)\s+)?(?:Make|Type|MOC|Model)\s*:|'
+    r'(?:rated\s+|design\s+)?Flow\s*:|Sludge handling capacity\s*:)'
+    r'|[ \t]*[;•][ \t]*(?=[\w /()-]+:)',
+    re.I,
+)
 
 
-def _scope_header(table):
+def _spec_lines(source):
+    # Start looking for inline fields after any label already leading this line.
+    line = source.strip()
+    label = SPEC_LINE.match(line)
+    start = label.end() if label and len(label.group().split()) <= 3 else 0
+    # A heading followed by an inline Make or Type is a title and its first detail.
+    if label and re.search(r'\b(?:pump|screen|meter|tank|filter|blower)\s+(?:make|type):$', label.group(), re.I):
+        start = 0
+    parts = INLINE_SPEC.split(line[start:])
+    parts[0] = line[:start] + parts[0]
+    return parts
+
+
+def _scope_header(table, in_scope=False):
     if len(table.columns) != 3:
         return None
     for index, row in enumerate(list(table.rows)[:2]):
-        if index and not any(cell._tc.grid_span == 3 for cell in table.rows[0].cells):
-            break
+        if index:
+            caption = next((cell.text.strip() for cell in table.rows[0].cells if cell._tc.grid_span == 3), '')
+            if not caption:
+                break
+            in_scope = in_scope or bool(SCOPE_TITLE.fullmatch(caption))
         cells = row.cells
         if len(cells) != 3 or any(c._tc.grid_span != 1 for c in cells):
             continue
-        serial, specification, quantity = [c.text.strip().casefold() for c in cells]
-        if (re.fullmatch(r'(?:sr\.?\s*no\.?|s\.?\s*no\.?|serial\s*(?:no\.?|number)|no\.?)', serial)
-                and 'equipment' in specification
-                and re.search(r'specification|technical', specification)
-                and re.fullmatch(r'(?:qty\.?|quantity)', quantity)):
+        serial, specification, quantity = [' '.join(c.text.casefold().split()) for c in cells]
+        named_equipment = bool(re.search(r'\bequip(?:m?ent|ement|iment)?\b', specification))
+        generic_description = re.fullmatch(r'(?:item(?:s| description)?|particulars|description(?: of items)?|(?:technical )?specifications?|details)', specification)
+        if (re.fullmatch(r'(?:s[rl]?\.?\s*no\.?|sr\.?|sl\.?|serial(?:\s*(?:no\.?|number))?|no\.?|#)', serial)
+                and (named_equipment or (in_scope and generic_description))
+                and re.fullmatch(r'(?:qty\.?|quantity|qnty\.?|nos?\.?)(?:\s*\(\s*(?:nos?\.?|units?)\s*\))?', quantity)):
             return index
     return None
 
@@ -63,7 +93,7 @@ def _format_scope_table(table, header_index, available):
             cell.width = sum(widths[column:column + cell._tc.grid_span])
 
 
-def polish_document(doc):
+def polish_document(doc, scope_only=False):
     def paragraph(p,heading=False):
         if not p._p.xpath('.//w:drawing | .//w:pict | .//w:hyperlink | .//w:fldChar | .//w:fldSimple'):
             for r in p.runs:r.text=normalise_text(r.text)
@@ -77,16 +107,16 @@ def polish_document(doc):
                 r.bold=True
         props=p._p.get_or_add_pPr()
         for border in list(props.findall(qn('w:pBdr'))):props.remove(border)
-    for p in doc.paragraphs:
-        style_name=p.style.name if p.style is not None else ''
-        heading=(p.text.startswith('Subject:') or style_name in {'Title','Subtitle'}
-                 or style_name.startswith('Heading')
-                 or any(r.font.size and r.font.size.pt>=14 for r in p.runs))
-        paragraph(p,heading)
-    def table(t, available=None):
+    def table(t, available=None, in_scope=False):
         headers=' '.join(c.text for c in t.rows[0].cells).casefold() if t.rows else ''
-        scope_header = _scope_header(t)
+        scope_header = _scope_header(t, in_scope)
         equipment = scope_header is not None
+        if scope_only and not equipment:
+            for row in t.rows:
+                for c in row.cells:
+                    for nested in c.tables:
+                        table(nested, c.width, in_scope)
+            return
         work='civil work' in headers or 'work description' in headers
         if equipment:
             section = doc.sections[0]
@@ -115,14 +145,15 @@ def polish_document(doc):
                     text=normalise_text(c.text)
                     if not equipment:
                         text=re.sub(r'(?<!\n)\s*(?=\b'+LABELS+r'\s*:)', '\n',text).strip()
-                    # Keep each source specification intact, including compound labels.
-                    lines=[line for line in text.splitlines() if line.strip()]
+                    lines = [line.strip() for source in text.splitlines()
+                             for line in (_spec_lines(source) if equipment else [source])
+                             if line.strip()]
                     c.text=''
                     for i,line in enumerate(lines):
                         p=c.paragraphs[0] if i==0 else c.add_paragraph()
                         p.clear()
                         run=p.add_run(line)
-                        run.bold=i==0 and not re.match(r'^'+LABELS+r'\s*:',line,re.I)
+                        run.bold=i==0 and not SPEC_LINE.match(line)
                 if ri>0 and not header and (equipment or work) and ci==2 and c._tc.grid_span==1 and not c.text.strip():c.text='—'
                 remove_empty_cell_paragraphs(c)
                 c.vertical_alignment=WD_ALIGN_VERTICAL.CENTER
@@ -144,7 +175,22 @@ def polish_document(doc):
                     for r in p.runs:
                         if header:r.bold=True
                         elif re.match(r'^'+LABELS+r'\s*:',p.text,re.I):r.bold=False
-                for nested in c.tables:table(nested,c.width)
+                for nested in c.tables:table(nested,c.width,in_scope or equipment)
         keep_small_table_together(t)
-    for t in doc.tables:table(t)
+    in_scope = False
+    for block in doc.iter_inner_content():
+        if isinstance(block, Table):
+            table(block, in_scope=in_scope)
+            continue
+        style_name = block.style.name if block.style is not None else ''
+        heading = (block.text.startswith('Subject:') or style_name in {'Title', 'Subtitle'}
+                   or style_name.startswith('Heading')
+                   or any(run.font.size and run.font.size.pt >= 14 for run in block.runs))
+        if SCOPE_TITLE.fullmatch(block.text.strip()):
+            in_scope = True
+            format_paragraph(block, 'section')
+        elif heading:
+            in_scope = False
+        if not scope_only:
+            paragraph(block, heading)
     return doc

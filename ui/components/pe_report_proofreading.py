@@ -6,46 +6,55 @@ from ai.pe_proofreading import word_diff
 
 def render(snapshot):
     with st.expander('Final professional quotation review',expanded=True):
-        st.caption('Check quotation wording and units. The check also turns on the standard Scope of Supply layout in the preview and Word and PDF downloads.')
+        st.caption('Checks editable wording from the cover letter through the final agreement terms.')
         for item in clarification_items(snapshot):st.warning(item['label']+': '+item['issue'])
         completed=st.session_state.get('pe_report_completed',{})
         if completed.get('fingerprint')==fingerprint(snapshot):
             st.success(f"Applied {completed['count']} language corrections.")
-            for item in completed.get('summary',[]):st.write('• '+item)
             for item in completed.get('clarifications',[]):st.warning(item['label']+': '+item['issue'])
-        if st.button('Check complete quotation',key='pe_report_check'):
+        previous = st.session_state.get('pe_report_review') or {}
+        resume = previous.get('fingerprint') == fingerprint(snapshot) and 'reviewed' in previous and not previous.get('complete')
+        if st.button('Continue AI check' if resume else 'Check complete quotation',key='pe_report_check'):
             snapshot['final_professional_review']=True
-            with st.spinner('Checking the completed quotation…'):st.session_state['pe_report_review']=review(snapshot)
-        if snapshot.get('final_professional_review'):
-            st.caption('The standard Scope of Supply layout is enabled. Review any suggested wording changes before applying them.')
+            with st.spinner('Checking the completed quotation…'):
+                meter = st.progress(0)
+                def progress(checked, total):
+                    meter.progress(checked / total, text=f'AI checked {checked} of {total} passages')
+                st.session_state['pe_report_review'] = review(snapshot, previous if resume else None, progress)
+                meter.empty()
+            st.rerun()
         result=st.session_state.get('pe_report_review')
         if not result:return
         if not result['success']:st.info(result['message']);return
         if result['fingerprint']!=fingerprint(snapshot):st.info('The quotation has changed. Check it again to refresh the suggestions.');return
+        if 'reviewed' not in result:
+            st.info('Run the check again to see coverage for this quotation.')
+            return
+        coverage = f"AI checked {len(result['reviewed'])} of {result['total']} passages."
+        if result['complete']:
+            st.success(coverage)
+        else:
+            st.warning(coverage + ' Continue the AI check to review the remaining passages.')
         for warning in result.get('warnings',[]):st.warning(warning)
-        if result.get('summary'):
-            st.write('Correction summary')
-            for item in result['summary']:st.write('• '+item)
         if result.get('clarifications'):
             st.write('Requires clarification — excluded from the client document')
             for item in result['clarifications']:st.write(item['label']+': '+item['issue'])
         if not result['changes']:
-            if result.get('warnings'):st.info('No applicable corrections were returned. Some passages could not be reviewed safely; your quotation is unchanged.')
-            else:st.success('No applicable language corrections returned. Check any clarification items above.')
+            st.info('No wording changes to apply from this check.')
             return
-        st.write(f"{len(result['changes'])} passages have suggested corrections. Review the red removals and green additions below.")
+        st.write(f"{len(result['changes'])} fields have suggested corrections. Review the red removals and green additions, then apply the selected changes.")
         chosen=[]
         for change in result['changes']:
             if st.checkbox(change['label'],value=True,key='pe_report_accept_'+result['fingerprint']+'_'+change['id']):chosen.append(change['id'])
             st.markdown(word_diff(change['text'],change['corrected']),unsafe_allow_html=True)
         accept,keep=st.columns(2)
-        if accept.button('Accept selected corrections',disabled=not chosen,key='pe_report_apply'):
+        if accept.button('Apply selected corrections',disabled=not chosen,key='pe_report_apply',type='primary'):
             from ui.components.pe_pick_workspace import _remember
             _remember(snapshot['pe_vendor_document'])
             apply(snapshot,result,chosen)
             st.session_state['pe_report_completed']={
                 'fingerprint':fingerprint(snapshot),'count':len(chosen),
-                'summary':result.get('summary',[]),'clarifications':result.get('clarifications',[])}
+                'clarifications':result.get('clarifications',[])}
             st.session_state.pop('pe_report_review',None)
             st.session_state['pe_pick_edit_generation']=st.session_state.get('pe_pick_edit_generation',0)+1
             for key in list(st.session_state):

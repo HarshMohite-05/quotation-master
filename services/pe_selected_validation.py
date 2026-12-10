@@ -12,6 +12,9 @@ def output_fingerprint(snapshot):
     from documents.renderer_version import plant_renderer_version
     fields=['date','pe_quote_no','subject','customer','introduction','pe_greeting','add_image','plant_image','pricing_items','pricing','commercial_terms','agreement_terms','add_commercial_terms','add_agreement_terms','signatory','project_notes','optional_offer_text','final_professional_review']
     data={k:snapshot.get(k) for k in fields}
+    data['installation_commissioning'] = snapshot.get('scope', {}).get('installation_commissioning')
+    if 'commercial_terms' not in snapshot:
+        data['commercial_terms'] = snapshot.get('terms')
     data['renderer_version']=plant_renderer_version()
     data['selection']=selection_fingerprint(snapshot['pe_vendor_document'])
     return hashlib.sha256(json.dumps(data,sort_keys=True,default=str).encode()).hexdigest()

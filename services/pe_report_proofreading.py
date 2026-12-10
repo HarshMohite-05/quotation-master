@@ -1,7 +1,10 @@
 """Plant report proofreading proposals; only explicit acceptance changes a draft."""
-import copy,hashlib,json,re
+import copy
+import hashlib
+import json
+import re
 from pathlib import Path
-from services.quotation_polish import preservation_error
+from services.quotation_polish import correct_known_typos, preservation_error
 from difflib import SequenceMatcher
 from ai.client import default_ai_client
 from ai.pe_report_client import complete
@@ -12,24 +15,37 @@ def fields(snapshot):
     def add(path,label):
         value=get(snapshot,path)
         if isinstance(value,str) and value.strip() and re.search(r'[A-Za-z]',value):result.append({'id':str(len(result)),'path':path,'label':label,'text':value})
-    for key,label in [('subject','Subject'),('pe_greeting','Greeting'),('introduction','Cover passage'),('project_notes','Project notes'),('optional_offer_text','Optional offers')]:
+    for key,label in [('subject','Subject'),('pe_greeting','Greeting'),('introduction','Cover passage')]:
         if key in snapshot:add([key],label)
-    def blocks(items,path):
+    def blocks(items, path, label='Technical'):
         for i,block in enumerate(items):
             base=path+[i]
-            if block.get('kind')=='table':
+            if 'rows' in block:
                 for ri,row in enumerate(block.get('rows',[])):
                     for ci,cell in enumerate(row['cells']):
                         if cell.get('vmerge')=='continue':continue
                         cp=base+['rows',ri,'cells',ci]
-                        add(cp+['text'],f'Table {i+1} · row {ri+1}, column {cell["column"]+1}')
-                        if cell.get('tables'):blocks(cell['tables'],cp+['tables'])
+                        add(cp+['text'],f'{label} table {i+1}, row {ri+1}, column {cell["column"]+1}')
+                        if cell.get('tables'):blocks(cell['tables'], cp+['tables'], f'{label} table {i+1}, row {ri+1} nested')
             elif block.get('kind') in {'paragraph','heading','list'}:add(base+['text'],f'Technical block {i+1}')
     blocks(snapshot.get('pe_vendor_document',{}).get('picked_blocks',[]),['pe_vendor_document','picked_blocks'])
-    for key,enabled in [('pricing_items',True),('commercial_terms',snapshot.get('add_commercial_terms',True)),('agreement_terms',snapshot.get('add_agreement_terms',True))]:
+    def add_visible_notes():
+        if 'installation_commissioning' in snapshot.get('scope', {}):
+            add(['scope', 'installation_commissioning'], 'Installation and commissioning')
+        for key, label in [('project_notes', 'Project notes'), ('optional_offer_text', 'Optional offers')]:
+            if key in snapshot:
+                add([key], label)
+
+    for key, enabled in [
+        ('pricing_items', True),
+        ('commercial_terms' if 'commercial_terms' in snapshot else 'terms', snapshot.get('add_commercial_terms', True)),
+        ('agreement_terms', snapshot.get('add_agreement_terms', True)),
+    ]:
+        if key == 'agreement_terms':
+            add_visible_notes()
         if not enabled:continue
         for i,row in enumerate(snapshot.get(key,[])):
-            if not row.get('selected',True):continue
+            if key != 'pricing_items' and not row.get('selected', True):continue
             for attr in (['description','item_name'] if key=='pricing_items' else ['title','text']):
                 if attr in row:add([key,i,attr],f'{key.replace("_"," ").title()} {i+1} · {attr}')
     return result
@@ -53,12 +69,12 @@ def clarification_items(snapshot):
             result.append({'label':entry['label'],'issue':label+' has no value; please confirm.'})
     def tables(blocks):
         for block in blocks:
-            if block.get('kind')!='table':continue
+            if 'rows' not in block:continue
             rows=block.get('rows',[])
             quantity=None;header_index=None
             for ri,row in enumerate(rows[:3]):
                 for cell in row.get('cells',[]):
-                    if re.sub(r'\s+','',cell.get('text','')).casefold() in {'quantity','qty'}:
+                    if re.sub(r'\s+','',cell.get('text','')).casefold() in {'quantity','qty','qty.'}:
                         quantity=cell['column'];header_index=ri
             if quantity is not None:
                 for ri,row in enumerate(rows[header_index+1:],header_index+2):
@@ -75,54 +91,146 @@ def clarification_items(snapshot):
     return result
 
 
-def review(snapshot):
-    if not default_ai_client.is_available:return {'success':False,'message':'AI proofreading is unavailable. Your quotation is unchanged.'}
-    entries=fields(snapshot);changes=[]
-    prompt=(Path(__file__).resolve().parents[1]/'ai/prompts/final_quotation_review.txt').read_text()
-    clarifications=[];summary=[]
-    warnings=[];completed=0
-    batches=[];batch=[];size=0
+def _passages(entries):
     for entry in entries:
-        if batch and (len(batch)>=8 or size+len(entry['text'])>4500):batches.append(batch);batch=[];size=0
-        batch.append(entry);size+=len(entry['text'])
-    if batch:batches.append(batch)
-    for batch in batches:
-        lookup={e['id']:e for e in batch}
-        try:
-            ok,content,_=complete([{'role':'system','content':prompt},{'role':'user','content':json.dumps([{'id':e['id'],'text':e['text']} for e in batch])}])
-            if not ok:
-                warnings.append(content or 'AI request failed.')
-                if '(429)' in content or 'Status 429' in content:
-                    warnings.append('Remaining passages were not checked because the provider rate limit was reached.');break
+        text = entry['text']
+        for index, line in enumerate(re.finditer(r'[^\r\n]+', text)):
+            start, end = line.span()
+            part = 0
+            while start < end:
+                stop = min(start + 1800, end)
+                if stop < end:
+                    # Keep word boundaries in unusually long unbroken paragraphs.
+                    space = text.rfind(' ', start, stop)
+                    if space > start:
+                        stop = space + 1
+                original = text[start:stop]
+                if re.search(r'[A-Za-z]', original):
+                    yield {
+                        'id': f"{entry['id']}.{index}.{part}",
+                        'entry': entry['id'], 'label': entry['label'],
+                        'start': start, 'end': stop, 'text': correct_known_typos(original),
+                    }
+                start = stop
+                part += 1
+
+
+def _batches(passages):
+    batch = []
+    size = 0
+    for passage in passages:
+        length = len(passage['text'])
+        if batch and (len(batch) >= 16 or size + length > 3600):
+            yield batch
+            batch = []
+            size = 0
+        batch.append(passage)
+        size += length
+    if batch:
+        yield batch
+
+
+def _check_batch(batch, prompt):
+    inputs = [{key: passage[key] for key in ('id', 'label', 'text')} for passage in batch]
+    ok, content, reason = complete([
+        {'role': 'system', 'content': prompt},
+        {'role': 'user', 'content': json.dumps(inputs, ensure_ascii=False)},
+    ])
+    if not ok:
+        retry_smaller = reason == 'response_truncated'
+        stop = reason == 'invalid_api_key' or '429' in content
+        return None, content or 'AI request failed.', retry_smaller, stop
+    try:
+        content = re.sub(r'^\s*```(?:json)?\s*|\s*```\s*$', '', content)
+        result = json.loads(content)
+        if any(not isinstance(result[key], list) for key in ('reviewed', 'changes', 'clarifications')):
+            raise ValueError('Invalid review')
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None, 'The AI returned an incomplete or unreadable response.', True, False
+    return result, '', False, False
+
+
+def review(snapshot, previous=None, progress=None):
+    entries = fields(snapshot)
+    passages = list(_passages(entries))
+    current = fingerprint(snapshot)
+    previous = previous or {}
+    if previous.get('fingerprint') != current or previous.get('complete'):
+        previous = {}
+    reviewed = dict(previous.get('reviewed', {}))
+    clarifications = list(previous.get('clarifications', []))
+    warnings = []
+    pending = [passage for passage in passages if passage['id'] not in reviewed]
+    batches = list(reversed(list(_batches(pending))))
+    prompt = (Path(__file__).resolve().parents[1] / 'ai/prompts/final_quotation_review.txt').read_text()
+    if not default_ai_client.is_available and batches:
+        warnings.append('The AI provider is unavailable. Common spelling fixes are still shown below when found.')
+        batches = []
+    while batches:
+        batch = batches.pop()
+        response, error, split, stop = _check_batch(batch, prompt)
+        if response is None:
+            if split and len(batch) > 1:
+                middle = len(batch) // 2
+                batches.extend([batch[middle:], batch[:middle]])
                 continue
-            content=re.sub(r'^\s*```(?:json)?\s*|\s*```\s*$', '',content)
-            response=json.loads(content)
-            proposed=response.get('changes')
-            if not isinstance(proposed,list):raise ValueError('Invalid corrections')
-            completed+=1;seen=set()
-            for item in response.get('clarifications',[]) or []:
-                if isinstance(item,dict) and str(item.get('id','')) in lookup and isinstance(item.get('issue'),str):
-                    clarifications.append({'label':lookup[str(item['id'])]['label'],'issue':item['issue']})
-            summary.extend(s for s in (response.get('summary',[]) or []) if isinstance(s,str))
-            for change in proposed:
-                if not isinstance(change,dict):warnings.append('Skipped an invalid AI suggestion.');continue
-                cid=str(change.get('id',''));entry=lookup.get(cid);corrected=change.get('corrected')
-                if not entry or cid in seen or not isinstance(corrected,str) or not corrected.strip():
-                    warnings.append('Skipped an AI suggestion with an invalid field or text.');continue
-                seen.add(cid);original=entry['text']
-                if original==corrected:continue
-                if error:=preservation_error(original,corrected):
-                    warnings.append(entry['label']+': rejected a suggestion that '+error+'.');continue
-                changes.append({**entry,'corrected':corrected})
-        except (ValueError,TypeError,KeyError,AttributeError):
-            warnings.append('The AI returned an unreadable review for part of the quotation. Check again to review that part.')
-        except Exception:
-            warnings.append('The AI request failed for part of the quotation. Try checking again.')
-    warnings=list(dict.fromkeys(warnings))
-    if not completed and batches:
-        return {'success':False,'message':' '.join(warnings)+' Your quotation is unchanged.'}
-    return {'success':True,'fingerprint':fingerprint(snapshot),'changes':changes,'warnings':warnings,
-            'clarifications':clarifications,'summary':list(dict.fromkeys(summary))}
+            warnings.append(error)
+            if stop:
+                break
+            continue
+
+        confirmed = {str(value) for value in response['reviewed']}
+        proposed = {
+            str(item.get('id')): item.get('corrected')
+            for item in response['changes'] if isinstance(item, dict)
+        }
+        missing = []
+        for passage in batch:
+            pid = passage['id']
+            if pid not in confirmed:
+                missing.append(passage)
+                continue
+            original = passage['text']
+            corrected = proposed.get(pid, original)
+            if not isinstance(corrected, str) or not corrected.strip() or re.search(r'[\r\n]', corrected):
+                warnings.append(f"{passage['label']}: the AI returned an invalid correction.")
+                corrected = original
+            elif error := preservation_error(original, corrected):
+                warnings.append(f"{passage['label']}: a suggested edit {error}.")
+                corrected = original
+            reviewed[pid] = corrected
+
+        by_id = {passage['id']: passage for passage in batch}
+        for item in response['clarifications']:
+            if isinstance(item, dict) and isinstance(item.get('issue'), str):
+                pid = str(item.get('id'))
+                if pid in by_id and pid in reviewed:
+                    clarification = {'label': by_id[pid]['label'], 'issue': item['issue']}
+                    if clarification not in clarifications:
+                        clarifications.append(clarification)
+        if missing and len(batch) > 1:
+            middle = max(1, len(missing) // 2)
+            batches.extend(reversed([group for group in (missing[:middle], missing[middle:]) if group]))
+        if progress:
+            progress(len(reviewed), len(passages))
+
+    by_entry = {}
+    for passage in passages:
+        by_entry.setdefault(passage['entry'], []).append(passage)
+    changes = []
+    for entry in entries:
+        corrected = entry['text']
+        for passage in reversed(by_entry.get(entry['id'], [])):
+            value = reviewed.get(passage['id'], passage['text'])
+            start, end = passage['start'], passage['end']
+            corrected = corrected[:start] + value + corrected[end:]
+        if corrected != entry['text']:
+            changes.append({**entry, 'corrected': corrected})
+    return {
+        'success': True, 'fingerprint': current, 'changes': changes,
+        'reviewed': reviewed, 'total': len(passages), 'complete': len(reviewed) == len(passages),
+        'warnings': list(dict.fromkeys(warnings)), 'clarifications': clarifications,
+    }
 
 
 def replace_paragraph(p,old,new):
@@ -155,7 +263,7 @@ def apply(snapshot,result,selected):
         if path==['subject']:snapshot['plant_name']=change['corrected']
         if path==['introduction']:snapshot['pe_passage_edited']=True
     def refresh(block):
-        if block.get('kind')=='table':
+        if 'rows' in block:
             block['text']='\n'.join('\t'.join(c['text'] for c in row['cells'] if c.get('vmerge')!='continue') for row in block['rows'])
             for row in block['rows']:
                 for cell in row['cells']:

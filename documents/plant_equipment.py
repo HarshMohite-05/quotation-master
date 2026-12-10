@@ -940,8 +940,8 @@ def render(context: Any) -> Document:
             if after.text.strip():
                 current=after.paragraph_format.space_before
                 after.paragraph_format.space_before=Pt(max(8,current.pt if current else 0))
-    if data.get('final_professional_review'):
+    if data.get('final_professional_review') or vendor_document.get('use_selected_blocks'):
         from documents.client_ready import polish_document
-        polish_document(doc)
+        polish_document(doc, scope_only=not data.get('final_professional_review'))
     doc.core_properties.identifier = "nirmaan-plant-reference-173-v2"
     return doc

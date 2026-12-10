@@ -225,7 +225,7 @@ STANDARD_AGREEMENT_TERMS: list[dict[str, Any]] = [
     },
     {
         "id": "force_majeure",
-        "title": "Force Measures",
+        "title": "Force Majeure",
         "text": (
             "We will not be liable for delays in delivery or completion of work if we or our subcontractors "
             "/ suppliers are prevented from fulfilling our obligations under the contract due to causes "
