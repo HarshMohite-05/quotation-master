@@ -1,9 +1,17 @@
+import pytest
 import json
 from unittest.mock import patch
 
 from ai.client import default_ai_client
 from services.pe_report_proofreading import apply, review
 from services.scope_layout import layout_error, scope_cell_paths
+
+
+@pytest.fixture(autouse=True)
+def no_rate_limit_waits(monkeypatch):
+    """Rate-limit retries wait in production; tests should not."""
+    monkeypatch.setattr('ai.pe_report_client.time.sleep', lambda seconds: None)
+
 
 VENDOR = ('Feed pump\nCI / CI, Non clog submersible; Make: Kirloskar / Lubi, Flow-2.5m3/hr@10 mtr head '
           '& 15 mm sludge handling capacity with NRV, Astral Piping')
@@ -79,3 +87,17 @@ def test_unsafe_layout_keeps_the_proofread_cell():
         result = review(snapshot)
     assert result['complete'] and not result['changes']
     assert any('table layout was not used' in warning for warning in result['warnings'])
+
+
+def test_rate_limit_is_retried_and_empty_quota_is_reported():
+    from ai.pe_report_client import complete
+    limited = (False, 'AI suggestions are currently unavailable (Status 429).',
+               json.dumps({'error': {'code': 'rate_limit_exceeded'}}))
+    with patch.object(default_ai_client, 'chat_completion', side_effect=[limited, (True, '{}', None)]) as api:
+        assert complete([{'role': 'user', 'content': 'x'}]) == (True, '{}', None)
+    assert api.call_count == 2
+    no_credit = (False, 'AI suggestions are currently unavailable (Status 429).',
+                 json.dumps({'error': {'code': 'insufficient_quota', 'type': 'insufficient_quota'}}))
+    with patch.object(default_ai_client, 'chat_completion', return_value=no_credit) as api:
+        ok, content, _ = complete([{'role': 'user', 'content': 'x'}])
+    assert not ok and 'no credit left' in content and api.call_count == 1

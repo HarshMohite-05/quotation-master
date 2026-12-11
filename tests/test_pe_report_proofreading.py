@@ -8,6 +8,13 @@ from ai.client import default_ai_client
 from services.pe_report_proofreading import apply, review
 
 
+@pytest.fixture(autouse=True)
+def no_rate_limit_waits(monkeypatch):
+    """Rate-limit retries wait in production; tests should not."""
+    monkeypatch.setattr('ai.pe_report_client.time.sleep', lambda seconds: None)
+
+
+
 def sample():
     return {
         'subject': 'RO Plant',
