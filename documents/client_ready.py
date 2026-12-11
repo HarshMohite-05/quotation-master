@@ -22,9 +22,27 @@ SPEC_LINE = re.compile(r'^[^:\n]{1,45}:')
 INLINE_SPEC = re.compile(
     r'[ \t]+(?=(?:(?:motor|blower|basket)\s+)?(?:Make|Type|MOC|Model)\s*:|'
     r'(?:rated\s+|design\s+)?Flow\s*:|Sludge handling capacity\s*:)'
-    r'|[ \t]*[;•][ \t]*(?=[\w /()-]+:)',
+    r'|[ \t]*[;•][ \t]*(?=[\w /()-]+:)'
+    r'|[ \t]*,[ \t]*(?=(?:(?:motor|blower|basket)\s+)?(?:Make|Type|MOC|Model|Material|Flow|Head|Capacity|Size)\s*:)',
     re.I,
 )
+# Vendor "Make- Vasu" / "Flow – 6.5" labels written with a dash instead of a colon.
+DASH_LABEL = re.compile(r'(?<![\w-])((?:motor\s+)?(?:Make|MOC|Model|Flow|Head|Capacity|Material))[ \t]*[-–][ \t]*(?=\S)', re.I)
+
+
+def _tidy_spec(text):
+    """Space and label vendor shorthand without changing any value."""
+    lines = []
+    for line in text.splitlines():
+        line = DASH_LABEL.sub(lambda m: m.group(1) + ': ', line)
+        line = re.sub(r'(?<=[A-Za-z)]),(?=[A-Za-z(\d])|(?<=\d),(?=[A-Za-z(])', ', ', line)
+        line = re.sub(r'(?<=[A-Za-z])\((?=[A-Za-z])', ' (', line)
+        line = re.sub(r'(?<=[A-Za-z]\))(?=[A-Za-z])', ' ', line)
+        line = re.sub(r'(?<=\d)(?=m[3³]/)', ' ', line)
+        line = re.sub(r'[ \t]*@[ \t]*(?=\d)', ' @ ', line)
+        lines.append(line)
+    # The house style keeps "… with …" on the item-name line.
+    return '\n'.join(lines)
 
 
 def _spec_lines(source):
@@ -40,6 +58,16 @@ def _spec_lines(source):
     return parts
 
 
+def is_scope_header(serial, specification, quantity, in_scope=False):
+    """True for a Sr. No. | Equipment Specification | Quantity header row."""
+    serial, specification, quantity = (' '.join(text.casefold().split()) for text in (serial, specification, quantity))
+    named_equipment = bool(re.search(r'\bequip(?:m?ent|ement|iment)?\b', specification))
+    generic_description = re.fullmatch(r'(?:item(?:s| description)?|particulars|description(?: of items)?|(?:technical )?specifications?|details)', specification)
+    return bool(re.fullmatch(r'(?:s[rl]?\.?\s*no\.?|sr\.?|sl\.?|serial(?:\s*(?:no\.?|number))?|no\.?|#)', serial)
+                and (named_equipment or (in_scope and generic_description))
+                and re.fullmatch(r'(?:qty\.?|quantity|qnty\.?|nos?\.?)(?:\s*\(\s*(?:nos?\.?|units?)\s*\))?', quantity))
+
+
 def _scope_header(table, in_scope=False):
     if len(table.columns) != 3:
         return None
@@ -52,12 +80,7 @@ def _scope_header(table, in_scope=False):
         cells = row.cells
         if len(cells) != 3 or any(c._tc.grid_span != 1 for c in cells):
             continue
-        serial, specification, quantity = [' '.join(c.text.casefold().split()) for c in cells]
-        named_equipment = bool(re.search(r'\bequip(?:m?ent|ement|iment)?\b', specification))
-        generic_description = re.fullmatch(r'(?:item(?:s| description)?|particulars|description(?: of items)?|(?:technical )?specifications?|details)', specification)
-        if (re.fullmatch(r'(?:s[rl]?\.?\s*no\.?|sr\.?|sl\.?|serial(?:\s*(?:no\.?|number))?|no\.?|#)', serial)
-                and (named_equipment or (in_scope and generic_description))
-                and re.fullmatch(r'(?:qty\.?|quantity|qnty\.?|nos?\.?)(?:\s*\(\s*(?:nos?\.?|units?)\s*\))?', quantity)):
+        if is_scope_header(*(c.text for c in cells), in_scope=in_scope):
             return index
     return None
 
@@ -143,7 +166,9 @@ def polish_document(doc, scope_only=False):
                                and not c._tc.xpath('.//w:tbl | .//w:drawing | .//w:pict | .//w:object | .//w:hyperlink | .//w:fldChar | .//w:fldSimple'))
                 if description:
                     text=normalise_text(c.text)
-                    if not equipment:
+                    if equipment:
+                        text=_tidy_spec(text)
+                    else:
                         text=re.sub(r'(?<!\n)\s*(?=\b'+LABELS+r'\s*:)', '\n',text).strip()
                     lines = [line.strip() for source in text.splitlines()
                              for line in (_spec_lines(source) if equipment else [source])

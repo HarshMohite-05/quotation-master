@@ -123,7 +123,7 @@ def test_rate_limited_review_resumes_from_cover_through_nested_tables_and_final_
             return respond(messages) if api.call_count == 1 else limited
         api.side_effect = first_pass
         partial = review(snapshot)
-        assert len(partial['reviewed']) == 16 and not partial['complete']
+        assert len(partial['reviewed']) == 10 and not partial['complete']
         api.side_effect = respond
         complete = review(snapshot, previous=partial)
     assert complete['complete']

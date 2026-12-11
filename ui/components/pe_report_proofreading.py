@@ -19,7 +19,7 @@ def render(snapshot):
             with st.spinner('Checking the completed quotation…'):
                 meter = st.progress(0)
                 def progress(checked, total):
-                    meter.progress(checked / total, text=f'AI checked {checked} of {total} passages')
+                    meter.progress(min(1.0, checked / total), text=f'AI checked {checked} of {total} passages and table items')
                 st.session_state['pe_report_review'] = review(snapshot, previous if resume else None, progress)
                 meter.empty()
             st.rerun()
@@ -30,12 +30,18 @@ def render(snapshot):
         if 'reviewed' not in result:
             st.info('Run the check again to see coverage for this quotation.')
             return
-        coverage = f"AI checked {len(result['reviewed'])} of {result['total']} passages."
+        coverage = f"AI checked {len(result['reviewed'])} of {result['total']} passages, from the cover letter to the last term."
+        if result.get('scope_total'):
+            coverage += f" Scope of Supply table: {result['scope_done']} of {result['scope_total']} items laid out in the house style."
         if result['complete']:
             st.success(coverage)
         else:
             st.warning(coverage + ' Continue the AI check to review the remaining passages.')
         for warning in result.get('warnings',[]):st.warning(warning)
+        if result.get('spelling'):
+            st.warning('Possible spelling mistakes still in the quotation. Correct them in the editor if they are wrong:')
+            for item in result['spelling']:
+                st.write(f"{item['label']}: “{item['word']}” — did you mean {' / '.join(item['suggestions'])}?")
         if result.get('clarifications'):
             st.write('Requires clarification — excluded from the client document')
             for item in result['clarifications']:st.write(item['label']+': '+item['issue'])

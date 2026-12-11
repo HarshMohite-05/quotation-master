@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 from services.quotation_polish import correct_known_typos, preservation_error
+from services.spelling import safe_corrections, suspects
+from services.scope_layout import layout, scope_cell_paths
 from difflib import SequenceMatcher
 from ai.client import default_ai_client
 from ai.pe_report_client import complete
@@ -106,10 +108,12 @@ def _passages(entries):
                         stop = space + 1
                 original = text[start:stop]
                 if re.search(r'[A-Za-z]', original):
+                    corrected = correct_known_typos(original)
                     yield {
                         'id': f"{entry['id']}.{index}.{part}",
                         'entry': entry['id'], 'label': entry['label'],
-                        'start': start, 'end': stop, 'text': correct_known_typos(original),
+                        'start': start, 'end': stop, 'text': corrected,
+                        'hints': suspects(corrected),
                     }
                 start = stop
                 part += 1
@@ -120,7 +124,8 @@ def _batches(passages):
     size = 0
     for passage in passages:
         length = len(passage['text'])
-        if batch and (len(batch) >= 16 or size + length > 3600):
+        # Small batches keep each answer well inside the model's output limit.
+        if batch and (len(batch) >= 10 or size + length > 2400):
             yield batch
             batch = []
             size = 0
@@ -131,7 +136,12 @@ def _batches(passages):
 
 
 def _check_batch(batch, prompt):
-    inputs = [{key: passage[key] for key in ('id', 'label', 'text')} for passage in batch]
+    inputs = []
+    for passage in batch:
+        item = {key: passage[key] for key in ('id', 'label', 'text')}
+        if passage.get('hints'):
+            item['possible_misspellings'] = passage['hints']
+        inputs.append(item)
     ok, content, reason = complete([
         {'role': 'system', 'content': prompt},
         {'role': 'user', 'content': json.dumps(inputs, ensure_ascii=False)},
@@ -160,6 +170,7 @@ def review(snapshot, previous=None, progress=None):
     reviewed = dict(previous.get('reviewed', {}))
     clarifications = list(previous.get('clarifications', []))
     warnings = []
+    stopped = False
     pending = [passage for passage in passages if passage['id'] not in reviewed]
     batches = list(reversed(list(_batches(pending))))
     prompt = (Path(__file__).resolve().parents[1] / 'ai/prompts/final_quotation_review.txt').read_text()
@@ -176,6 +187,7 @@ def review(snapshot, previous=None, progress=None):
                 continue
             warnings.append(error)
             if stop:
+                stopped = True
                 break
             continue
 
@@ -184,6 +196,10 @@ def review(snapshot, previous=None, progress=None):
             str(item.get('id')): item.get('corrected')
             for item in response['changes'] if isinstance(item, dict)
         }
+        confirmed |= set(proposed)
+        if len(batch) == 1:
+            # A valid answer about a single passage covers it, even without the ID list.
+            confirmed.add(batch[0]['id'])
         missing = []
         for passage in batch:
             pid = passage['id']
@@ -217,20 +233,63 @@ def review(snapshot, previous=None, progress=None):
     by_entry = {}
     for passage in passages:
         by_entry.setdefault(passage['entry'], []).append(passage)
-    changes = []
+    spelling = []
+    proofread = {}
     for entry in entries:
         corrected = entry['text']
         for passage in reversed(by_entry.get(entry['id'], [])):
-            value = reviewed.get(passage['id'], passage['text'])
+            value = _final_text(passage, reviewed.get(passage['id'], passage['text']))
+            for word, suggestions in passage['hints'].items():
+                # Report clear misspellings that remain; capitalised words may be names.
+                if word.islower() and re.search(r'(?<![\w-])' + re.escape(word) + r'(?![\w-])', value):
+                    note = {'label': passage['label'], 'word': word, 'suggestions': suggestions}
+                    if note not in spelling:
+                        spelling.append(note)
             start, end = passage['start'], passage['end']
             corrected = corrected[:start] + value + corrected[end:]
+        proofread[entry['id']] = corrected
+
+    # Once a scope-table cell is proofread, lay it out in the house style.
+    scope_paths = scope_cell_paths(snapshot)
+    scope_entries = [entry for entry in entries if tuple(entry['path']) in scope_paths]
+    laid_out = {key: value for key, value in previous.get('layout', {}).items()
+                if key in proofread and value.get('from') == proofread[key]}
+    layout_done = {key for key in previous.get('layout_done', []) if key in proofread}
+    todo = [{'id': entry['id'], 'label': entry['label'], 'text': proofread[entry['id']]}
+            for entry in scope_entries if entry['id'] not in layout_done
+            and all(passage['id'] in reviewed for passage in by_entry.get(entry['id'], []))]
+    if todo and not stopped and default_ai_client.is_available:
+        done_before = len(layout_done)
+        report = (lambda count: progress(len(reviewed) + done_before + count, len(passages) + len(scope_entries))) if progress else None
+        results, layout_warnings, finished, _ = layout(todo, report)
+        warnings.extend(layout_warnings)
+        layout_done |= finished
+        for key, text in results.items():
+            laid_out[key] = {'from': proofread[key], 'text': text}
+
+    changes = []
+    for entry in entries:
+        corrected = laid_out.get(entry['id'], {}).get('text', proofread[entry['id']])
         if corrected != entry['text']:
             changes.append({**entry, 'corrected': corrected})
+    scope_done = sum(entry['id'] in layout_done for entry in scope_entries)
     return {
         'success': True, 'fingerprint': current, 'changes': changes,
-        'reviewed': reviewed, 'total': len(passages), 'complete': len(reviewed) == len(passages),
+        'reviewed': reviewed, 'total': len(passages),
+        'complete': len(reviewed) == len(passages) and scope_done == len(scope_entries),
+        'layout': laid_out, 'layout_done': sorted(layout_done),
+        'scope_total': len(scope_entries), 'scope_done': scope_done,
         'warnings': list(dict.fromkeys(warnings)), 'clarifications': clarifications,
+        'spelling': spelling,
     }
+
+
+def _final_text(passage, value):
+    """Add unambiguous dictionary fixes the AI missed, within the same safety checks."""
+    fixed = safe_corrections(value)
+    if fixed != value and not preservation_error(value, fixed):
+        return fixed
+    return value
 
 
 def replace_paragraph(p,old,new):
@@ -253,8 +312,19 @@ def apply(snapshot,result,selected):
     for cid in selected:
         change=allowed[cid];path=change['path'];parent=get(snapshot,path[:-1]);parent[path[-1]]=change['corrected']
         if path[-1]=='text' and 'pe_vendor_document' in path:
-            if 'paragraphs' in parent:
-                lines=change['corrected'].split('\n');offset=0
+            lines=change['corrected'].split('\n')
+            if 'paragraphs' in parent and parent['paragraphs'] and len(lines)!=sum(p.get('text','').count('\n')+1 for p in parent['paragraphs']):
+                # The scope layout changed the number of lines: one paragraph per line,
+                # styled like the cell's first (item name) or second (detail) paragraph.
+                old=parent['paragraphs'];rebuilt=[]
+                for index,line in enumerate(lines):
+                    template=copy.deepcopy(old[0 if index==0 else min(1,len(old)-1)])
+                    style={k:v for k,v in (template.get('runs') or [{}])[0].items() if k!='text'}
+                    template['text']=line;template['runs']=[dict(style,text=line)] if line else []
+                    rebuilt.append(template)
+                parent['paragraphs']=rebuilt
+            elif 'paragraphs' in parent:
+                offset=0
                 for p in parent['paragraphs']:
                     old=p.get('text','');count=old.count('\n')+1
                     text='\n'.join(lines[offset:offset+count]);offset+=count

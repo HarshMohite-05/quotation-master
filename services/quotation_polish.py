@@ -5,7 +5,7 @@ import re
 _TYPOS = {
     'teh': 'the', 'recieve': 'receive', 'recieved': 'received',
     'qoutation': 'quotation', 'quoatation': 'quotation', 'quatation': 'quotation',
-    'equipement': 'equipment', 'equiment': 'equipment',
+    'equipement': 'equipment', 'equiment': 'equipment', 'equipments': 'equipment',
     'specfication': 'specification', 'specfications': 'specifications',
     'speficication': 'specification', 'instalation': 'installation',
     'commisioning': 'commissioning', 'maintanance': 'maintenance',
@@ -19,7 +19,7 @@ _TYPO_PATTERN = re.compile(
 )
 _PROTECTED_TEXT = re.compile(
     r'\b(?:make|brand|moc|material|model(?:\s*(?:/\s*size|no\.?))?|reference|part\s+no\.?)\s*:[^\r\n]*'
-    r'|https?://\S+|www\.\S+|\S+@\S+|\bNWTS/\S+',
+    r'|https?://\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.-]+|\bNWTS/\S+',
     re.I,
 )
 
@@ -77,7 +77,7 @@ def preservation_error(original,corrected):
     if numbers(before)!=numbers(after):return 'changed numbers'
     units=lambda value:re.findall(r'(?<!\w)(?:m[³²](?:/\w+)?|mg/L|kg/h|L/h|ppm|KLD|kW|HP|mm|cm|L|kg)\b',value,re.I)
     if [u.casefold() for u in units(before)]!=[u.casefold() for u in units(after)]:return 'changed units'
-    identifiers = r'https?://\S+|www\.\S+|\bNWTS/\S+|\S+@\S+|\b\d+[WS]\b'
+    identifiers = r'https?://\S+|www\.\S+|\bNWTS/\S+|[\w.+-]+@[\w-]+\.[\w.-]+|\b\d+[WS]\b'
     if re.findall(identifiers, before) != re.findall(identifiers, after):
         return 'changed a contact detail, reference or duty/standby quantity'
     for term in ('minimum','approximately','approx','equivalent','compulsory','maximum','excluding','inclusive','extra','not','without'):
