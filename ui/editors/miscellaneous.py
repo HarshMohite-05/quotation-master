@@ -440,7 +440,7 @@ def _render_html_preview(data: dict, header_uri: str, seal_uri: str, footer_uri:
 # ── Live PDF Preview ───────────────────────────────────────────────────────────
 
 @st.cache_data(show_spinner=False, max_entries=24)
-def _live_pdf_preview(data: dict, template_path: str | None, seal_path: str | None):
+def _live_pdf_preview(data: dict, template_path: str | None, seal_path: str | None, renderer_key: str = ''):
     """Converts the DOCX to PDF for preview without altering database state."""
     from documents.pdf_export import convert_docx_to_pdf_libreoffice
 
@@ -538,7 +538,8 @@ def _render_preview_panel(data: dict, tpl_path: str, seal_path, label: str = "Li
     header_uri, seal_uri, footer_uri = template_images(tpl_path, seal_path)
 
     if not validation_error:
-        pdf_bytes, pdf_err = _live_pdf_preview(data, tpl_path, seal_path)
+        from documents.renderer_version import renderer_version
+        pdf_bytes, pdf_err = _live_pdf_preview(data, tpl_path, seal_path, renderer_version())
         if pdf_bytes:
             st.download_button("Download Preview PDF", pdf_bytes,
                                file_name="quotation-preview.pdf", mime="application/pdf",

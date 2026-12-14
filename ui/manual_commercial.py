@@ -358,8 +358,13 @@ def render(actor=None, bundle=None):
                 preview(data,template_path=assets.get('template_path'),seal_path=assets.get('seal_path'))
 
 
-@st.cache_data(show_spinner=False, max_entries=24)
 def live_pdf_preview(data, template_path, seal_path):
+    from documents.renderer_version import renderer_version
+    return _live_pdf_preview(data, template_path, seal_path, renderer_version())
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def _live_pdf_preview(data, template_path, seal_path, renderer_key=None):
     """Live conversion has no database writes; final export uses identical DOCX generation."""
     from documents.pdf_export import convert_docx_to_pdf_libreoffice
     try:
@@ -373,3 +378,6 @@ def live_pdf_preview(data, template_path, seal_path):
         return b'', 'LibreOffice conversion could not complete.'
     except (ValueError, OSError) as exc:
         return b'', str(exc)
+
+
+live_pdf_preview.clear = _live_pdf_preview.clear
