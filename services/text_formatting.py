@@ -41,7 +41,7 @@ _SHORT_FORMS = [
     (r'Accs?\b\.', 'accessories'),
 ]
 _SHORT_FORM_PATTERN = re.compile(
-    r'(?<![\w./@-])(?:' + '|'.join(f'(?P<s{i}>{pattern})' for i, (pattern, _) in enumerate(_SHORT_FORMS)) + r')',
+    r'(?<![\w.@-])(?:' + '|'.join(f'(?P<s{i}>{pattern})' for i, (pattern, _) in enumerate(_SHORT_FORMS)) + r')(?!\.?\w)',
     re.I,
 )
 

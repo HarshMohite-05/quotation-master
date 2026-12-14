@@ -578,6 +578,9 @@ def generate(data, template_path=None, seal_path=None):
     # Spacing before closing block
     closing.paragraph_format.space_before = Pt(16)
 
+    # Same writing conventions as every quotation: "/" spacing, 10,000, 1 Lot, units, punctuation.
+    from services.consistency import apply_to_document
+    apply_to_document(doc)
     doc.core_properties.identifier = 'nirmaan-miscellaneous-v1'
     out = BytesIO()
     doc.save(out)

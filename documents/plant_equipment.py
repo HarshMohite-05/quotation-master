@@ -953,5 +953,8 @@ def render(context: Any) -> Document:
         style_name = p.style.name if p.style is not None else ''
         if style_name.startswith('Heading') or any(r.font.size and r.font.size.pt >= 14 for r in p.runs):
             p.paragraph_format.space_after = Pt(HEADING_GAP_PT)
+    # One way of writing throughout: "/" spacing, 10,000, 1 Lot, units, punctuation.
+    from services.consistency import apply_to_document
+    apply_to_document(doc)
     doc.core_properties.identifier = "nirmaan-plant-reference-173-v2"
     return doc

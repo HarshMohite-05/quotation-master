@@ -107,6 +107,9 @@ def build_docx_document(context: DocumentContext) -> docx.Document:
             para.alignment = WD_ALIGN_PARAGRAPH.CENTER
             for run in para.runs:
                 run.font.size = Pt(14); run.bold = True; run.underline = True
+    # Same writing conventions as every quotation: "/" spacing, 10,000, 1 Lot, units, punctuation.
+    from services.consistency import apply_to_document
+    apply_to_document(doc)
     return doc
 
 

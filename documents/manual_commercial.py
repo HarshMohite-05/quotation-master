@@ -423,6 +423,9 @@ def generate(data, *, template_path=None, seal_path=None):
                 if paragraph._p not in [paragraphs[11]._p, paragraphs[16]._p]:
                     run.font.size = Pt(12)
     verify_layout(doc, data)
+    # Same writing conventions as every quotation: "/" spacing, 10,000, 1 Lot, units, punctuation.
+    from services.consistency import apply_to_document
+    apply_to_document(doc)
     output = BytesIO()
     doc.core_properties.identifier = "nirmaan-commercial-v9" if data.get("format_version",3)>=3 else "nirmaan-commercial-v2"
     doc.save(output)

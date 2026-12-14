@@ -58,7 +58,8 @@ def normalise_text(text):
     text=re.sub(r'\blph\b','L/h',text,flags=re.I)
     text=re.sub(r'\blots?\b(?!\s+of\b)','Lot',text,flags=re.I)
     from services.text_formatting import format_short_forms
-    text=format_short_forms(text)
+    from services.consistency import group_thousands, quantity_words
+    text=quantity_words(format_short_forms(text))
     text=re.sub(r'\b(\d+)\s*W\s*\+\s*(\d+)\s*S\b',r'\1W + \2S',text,flags=re.I)
     # Protect recognised units before spacing alternative slashes.
     def hold_unit(match):
@@ -70,7 +71,7 @@ def normalise_text(text):
     text=re.sub(r'(?<=[A-Za-z])\s*/\s*(?=[A-Za-z])',' / ',text)
     for i,value in enumerate(protected):text=text.replace(f'\ue000{i}\ue001',value)
     text=re.sub(r'(\d)(?=(?:mm|cm|m³|m²|m|L|kg|kW|ppm)\b)',r'\1 ',text)
-    return text
+    return group_thousands(text)
 
 
 def preservation_error(original,corrected):
