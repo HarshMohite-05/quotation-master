@@ -33,6 +33,8 @@ def render(snapshot):
         coverage = f"AI checked {len(result['reviewed'])} of {result['total']} passages, from the cover letter to the last term."
         if result.get('scope_total'):
             coverage += f" Scope of Supply table: {result['scope_done']} of {result['scope_total']} items laid out in the house style."
+        if result.get('tables_total'):
+            coverage += f" Whole-table check (Sr. No., repeats, quantities, missing details): {result['tables_done']} of {result['tables_total']} tables."
         if result['complete']:
             st.success(coverage)
         else:
@@ -42,6 +44,10 @@ def render(snapshot):
             st.warning('Possible spelling mistakes still in the quotation. Correct them in the editor if they are wrong:')
             for item in result['spelling']:
                 st.write(f"{item['label']}: “{item['word']}” — did you mean {' / '.join(item['suggestions'])}?")
+        if result.get('table_issues'):
+            st.warning('The AI table check found things to improve. Fix them in the editor where they are right:')
+            for item in result['table_issues']:
+                st.write(f"{item['label']}: {item['issue']}" + (f" — Suggestion: {item['suggestion']}" if item.get('suggestion') else ''))
         if result.get('clarifications'):
             st.write('Requires clarification — excluded from the client document')
             for item in result['clarifications']:st.write(item['label']+': '+item['issue'])

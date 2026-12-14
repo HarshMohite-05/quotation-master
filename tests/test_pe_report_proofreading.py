@@ -33,6 +33,8 @@ def passages(messages):
 
 def ai_response(messages, replacements=None, issues=None):
     batch = passages(messages)
+    if isinstance(batch, dict):  # a whole-table check
+        return True, json.dumps({'serial_numbers': [], 'issues': []}), None
     replacements = replacements or {}
     issues = issues or {}
     return True, json.dumps({
@@ -121,7 +123,9 @@ def test_rate_limited_review_resumes_from_cover_through_nested_tables_and_final_
     received = []
 
     def respond(messages, **kwargs):
-        received.extend(item['text'] for item in passages(messages))
+        batch = passages(messages)
+        if isinstance(batch, list):
+            received.extend(item['text'] for item in batch)
         return ai_response(messages, replacements)
 
     limited = (False, 'AI temporarily unavailable (Status 429).', '')
@@ -147,6 +151,8 @@ def test_truncated_response_retries_with_smaller_batches():
     sent = []
     def respond(messages, **kwargs):
         batch = passages(messages)
+        if isinstance(batch, dict):
+            return ai_response(messages)
         sent.append(len(batch))
         if len(batch) > 2:
             return False, 'Truncated', 'response_truncated'

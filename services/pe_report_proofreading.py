@@ -7,6 +7,7 @@ from pathlib import Path
 from services.quotation_polish import correct_known_typos, preservation_error
 from services.spelling import safe_corrections, suspects
 from services.scope_layout import layout, scope_cell_paths
+from services.table_check import check as check_tables, serial_changes, table_hash, tables as vendor_tables
 from difflib import SequenceMatcher
 from ai.client import default_ai_client
 from ai.pe_report_client import complete
@@ -60,7 +61,9 @@ def get(snapshot,path):
 
 
 def fingerprint(snapshot):
-    return hashlib.sha256(json.dumps(fields(snapshot),sort_keys=True).encode()).hexdigest()
+    # Table hashes cover cells with no letters too, such as Sr. No. and Quantity.
+    state=[fields(snapshot),[table_hash(table['block']) for table in vendor_tables(snapshot)]]
+    return hashlib.sha256(json.dumps(state,sort_keys=True).encode()).hexdigest()
 
 
 def clarification_items(snapshot):
@@ -258,29 +261,48 @@ def review(snapshot, previous=None, progress=None):
     todo = [{'id': entry['id'], 'label': entry['label'], 'text': proofread[entry['id']]}
             for entry in scope_entries if entry['id'] not in layout_done
             and all(passage['id'] in reviewed for passage in by_entry.get(entry['id'], []))]
+    table_list = vendor_tables(snapshot)
+    total_work = len(passages) + len(scope_entries) + len(table_list)
     if todo and not stopped and default_ai_client.is_available:
         done_before = len(layout_done)
-        report = (lambda count: progress(len(reviewed) + done_before + count, len(passages) + len(scope_entries))) if progress else None
-        results, layout_warnings, finished, _ = layout(todo, report)
+        report = (lambda count: progress(len(reviewed) + done_before + count, total_work)) if progress else None
+        results, layout_warnings, finished, layout_stopped = layout(todo, report)
+        stopped = stopped or layout_stopped
         warnings.extend(layout_warnings)
         layout_done |= finished
         for key, text in results.items():
             laid_out[key] = {'from': proofread[key], 'text': text}
+
+    # Then look at every table whole: Sr. No. sequence, repeats, quantities, missing facts.
+    scope_done = sum(entry['id'] in layout_done for entry in scope_entries)
+    before_tables = len(reviewed) + scope_done
+    report = (lambda count: progress(before_tables + count, total_work)) if progress else None
+    table_results, table_warnings, tables_stopped = check_tables(
+        snapshot, previous.get('tables'), available=default_ai_client.is_available and not stopped, progress=report)
+    warnings.extend(table_warnings)
+    stopped = stopped or tables_stopped
+    tables_done = sum(result.get('by') == 'ai' for result in table_results.values())
+    table_issues = [issue for table in table_list for issue in table_results.get(table['key'], {}).get('issues', [])]
 
     changes = []
     for entry in entries:
         corrected = laid_out.get(entry['id'], {}).get('text', proofread[entry['id']])
         if corrected != entry['text']:
             changes.append({**entry, 'corrected': corrected})
-    scope_done = sum(entry['id'] in layout_done for entry in scope_entries)
+    changed_paths = {tuple(change['path']) for change in changes}
+    changes.extend(change for change in serial_changes(snapshot, table_results)
+                   if tuple(change['path']) not in changed_paths)
     return {
         'success': True, 'fingerprint': current, 'changes': changes,
         'reviewed': reviewed, 'total': len(passages),
-        'complete': len(reviewed) == len(passages) and scope_done == len(scope_entries),
+        'complete': (len(reviewed) == len(passages) and scope_done == len(scope_entries)
+                     and tables_done == len(table_list)),
         'layout': laid_out, 'layout_done': sorted(layout_done),
         'scope_total': len(scope_entries), 'scope_done': scope_done,
         'warnings': list(dict.fromkeys(warnings)), 'clarifications': clarifications,
         'spelling': spelling,
+        'tables': table_results, 'tables_total': len(table_list), 'tables_done': tables_done,
+        'table_issues': table_issues,
     }
 
 

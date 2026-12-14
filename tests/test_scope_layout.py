@@ -58,6 +58,8 @@ def test_review_lays_out_scope_cells_after_proofreading_and_apply_rebuilds_parag
 
     def respond(messages, **kwargs):
         items = json.loads(messages[-1]['content'])
+        if isinstance(items, dict):  # the whole-table check
+            return True, json.dumps({'serial_numbers': [], 'issues': []}), None
         if 'house style' in messages[0]['content']:
             return True, json.dumps({'cells': [{'id': item['id'], 'text': HOUSE} for item in items]}), None
         return True, json.dumps({'reviewed': [item['id'] for item in items], 'changes': [], 'clarifications': []}), None
@@ -78,6 +80,8 @@ def test_unsafe_layout_keeps_the_proofread_cell():
 
     def respond(messages, **kwargs):
         items = json.loads(messages[-1]['content'])
+        if isinstance(items, dict):  # the whole-table check
+            return True, json.dumps({'serial_numbers': [], 'issues': []}), None
         if 'house style' in messages[0]['content']:
             return True, json.dumps({'cells': [{'id': item['id'], 'text': 'Feed pump\nMake: Kirloskar'} for item in items]}), None
         return True, json.dumps({'reviewed': [item['id'] for item in items], 'changes': [], 'clarifications': []}), None
@@ -85,7 +89,8 @@ def test_unsafe_layout_keeps_the_proofread_cell():
     with patch.object(default_ai_client, 'api_key', 'test'), \
             patch.object(default_ai_client, 'chat_completion', side_effect=respond):
         result = review(snapshot)
-    assert result['complete'] and not result['changes']
+    # Only the table check's Sr. No. fix (the sample starts at 2) remains.
+    assert result['complete'] and [c['corrected'] for c in result['changes']] == ['1']
     assert any('table layout was not used' in warning for warning in result['warnings'])
 
 
