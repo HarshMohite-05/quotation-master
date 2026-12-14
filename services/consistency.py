@@ -191,7 +191,14 @@ def _count(number):
         return 2
 
 
+# Working + standby: "1w+1s", "1 W + 1 S", "1 Working & 1 Standby", "1W/1S" -> "1W + 1S".
+_DUTY_STANDBY = re.compile(
+    r'(?<![\w.])(\d+)\s*(?:W|working|work(?:ing)?\s*unit)\b\.?\s*(?:\+|&|and|/|,|plus)\s*'
+    r'(\d+)\s*(?:S|stand\s*-?\s*by|stand-by|stby|sby)\b', re.I)
+
+
 def quantity_words(text):
+    text = _DUTY_STANDBY.sub(lambda m: f'{m.group(1)}W + {m.group(2)}S', text)
     text = _LOT.sub(lambda m: f'{m.group(1)} Lot', text)
     text = re.sub(r'\bLots\b(?!\s+of\b)', 'Lot', text, flags=re.I)
     text = _NOS.sub(lambda m: f"{m.group(1)} {'No.' if _count(m.group(1)) == 1 else 'Nos.'}", text)

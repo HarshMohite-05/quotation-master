@@ -121,3 +121,17 @@ def test_document_bullets_and_headings():
     assert heading.text == 'Scope of Supply'
     assert bullet.text == '• Lightning protection'
     assert body.text.endswith('date of offer.')
+
+
+@pytest.mark.parametrize('source', [
+    '1W+1S', '1w + 1s', '1 W + 1 S', '1 Working + 1 Standby', '1 working & 1 stand-by',
+    '1W/1S', '1W & 1S', '1 W+ 1 S', '1 Working and 1 Stand by', '1W + 1S',
+])
+def test_working_standby_is_always_written_1w_plus_1s(source):
+    assert tidy(source) == '1W + 1S'
+
+
+def test_working_standby_keeps_its_surroundings():
+    assert tidy('(2W/1S)') == '(2W + 1S)'
+    assert tidy('Pumps are 1 W+ 1 S.', stops='sentences') == 'Pumps are 1W + 1S.'
+    assert tidy('10 W LED') == '10 W LED'
