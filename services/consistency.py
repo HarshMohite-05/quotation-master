@@ -2,14 +2,14 @@
 
 - "/" meaning "or" has a space on each side (Kirloskar / Lubi, CI / CI);
   "/" meaning "per" in a unit has none (m³/h, mg/L, kg/day).
-- Quantities of 10,000 and more next to a unit or price take commas, in the
-  Indian grouping the price schedule uses (10,000; 1,50,000).
+- Every number of 10,000 and more takes commas, in the Indian grouping the
+  price schedule uses (10,000; 1,50,000).
 - Stray punctuation is removed (.., " .", "Make : X", "a,b").
 - The same thing is written the same way everywhere: 1 Lot, 1 No. / 2 Nos.,
   1 Set / 2 Sets, and each unit in the one spelling the document uses most.
 
 Phone numbers, PIN codes, references, dates, model codes, URLs and e-mail
-addresses are left alone: they are not next to a unit.
+addresses are left alone.
 """
 import re
 from collections import Counter
@@ -17,7 +17,7 @@ from difflib import SequenceMatcher
 
 # ---------------------------------------------------------------- slashes
 _UNIT_NUMERATOR = r'(?:N?m[³²23]?|cum|L|l|ltr|lit|mg|µg|ug|kg|gm|g|mm|cm|km|mtr|kW|kWh|W|gal|KL|kl|ML|ppm|cfm|Nos?)'
-_UNIT_DENOMINATOR = r'(?:hrs?|hour|h|day|d|min|sec|s|m[³²23]?|L|l|ltr|kg|cm[²2]?|kWh|month|annum|year|unit|set|no)'
+_UNIT_DENOMINATOR = r'(?:hrs?|hour|h|day|d|min|sec|s|m[³²23]?|L|l|ltrs?|lit|litres?|liters?|kg|cm[²2]?|kWh|month|annum|year|unit|set|no)'
 _UNIT_SLASH = re.compile(
     r'(?<![A-Za-z])(' + _UNIT_NUMERATOR + r')\s*/\s*(' + _UNIT_DENOMINATOR + r')(?![A-Za-z])', re.I)
 _PROTECT = re.compile(
@@ -80,17 +80,72 @@ def indian_grouping(digits):
     return ','.join(groups + [tail])
 
 
+# Any other number of 10,000 or more. Not phone numbers (+91, "022 2567 1234",
+# lines that say Tel / Mobile), PIN codes (six digits with no unit), references,
+# dates, decimals already grouped, model codes (AB-12000) or numbers of 10+ digits.
+_ANY_BIG = re.compile(r'(?<![\w.,/+])(?<![A-Za-z]-)(\d{5,9})(\.\d+)?(?![\w,]|/\d|\.\d)')
+_PHONE_LINE = re.compile(r'\b(?:tel|telephone|ph|phone|mob|mobile|cell|fax|contact\s*no|whatsapp)\b|\+\s?\d', re.I)
+
+
+def _group_any(line):
+    if _PHONE_LINE.search(line):
+        return line
+
+    def replace(match):
+        digits = match.group(1)
+        before, after = line[:match.start()], line[match.end():]
+        if len(digits) == 6:
+            return match.group()          # a PIN code unless a unit says otherwise (handled above)
+        if re.search(r'(?:^|[^\d,])0\d{1,4}[ -]$', before) or re.search(r'\d $', before) or re.match(r' \d', after):
+            return match.group()          # a phone number written in groups
+        return indian_grouping(digits) + (match.group(2) or '')
+    return _ANY_BIG.sub(replace, line)
+
+
 def group_thousands(text):
     text = _MONEY.sub(lambda m: m.group(1) + indian_grouping(m.group(2)), text)
-    return _BIG_NUMBER.sub(lambda m: indian_grouping(m.group(1)) + (m.group(2) or ''), text)
+    text = _BIG_NUMBER.sub(lambda m: indian_grouping(m.group(1)) + (m.group(2) or ''), text)
+    return '\n'.join(_group_any(line) for line in text.split('\n'))
 
 
 # ---------------------------------------------------------------- punctuation
 _ABBREVIATION_END = re.compile(r'(?:\b(?:No|Nos|etc|Ltd|Pvt|Co|Inc|Sr|Dr|Mr|Mrs|Ms|St|viz|approx|i\.e|e\.g)\.)$', re.I)
 
 
-def tidy_punctuation(text, spec_lines=False):
+# A line is a sentence when it has a verb of its own; then it ends with a full stop.
+# A phrase ("Lightning protection", "1 Lot", "Feed pump with NRV") does not.
+_FINITE_VERB = re.compile(
+    r'\b(?:is|are|was|were|be|been|will|shall|would|should|can|could|may|might|must|has|have|had|'
+    r'does|do|did|needs?|requires?|includes?|means|remains?|consists?|operates?|becomes?|gets?|takes?|'
+    r'applies|apply|depends|vary|varies)\b', re.I)
+
+
+def is_sentence(line):
+    words = re.findall(r'[A-Za-z]+', line)
+    return len(words) >= 4 and bool(_FINITE_VERB.search(line))
+
+
+def _drop_final_stop(line):
+    stripped = line.rstrip()
+    if (stripped.endswith('.') and not stripped.endswith('...') and not _ABBREVIATION_END.search(stripped)
+            and not is_sentence(stripped)):
+        return stripped[:-1]
+    return line
+
+
+def _add_final_stop(line):
+    stripped = line.rstrip()
+    if is_sentence(stripped) and re.search(r'[A-Za-z0-9)%]$', stripped):
+        return stripped + '.' + line[len(stripped):]
+    return line
+
+
+def tidy_punctuation(text, spec_lines=False, item_cell=False, stops=None):
     text = re.sub(r'(?<!\.)\.\.(?!\.)', '.', text)            # ".." but not "..."
+    text = re.sub(r'\b([eE])\.\s+g\.', r'\1.g.', text)            # "e. g." -> "e.g."
+    text = re.sub(r'\b([iI])\.\s+e\.', r'\1.e.', text)            # "i. e." -> "i.e."
+    text = re.sub(r'(?<=[A-Za-z)])\.(\s+)(?=(?:e\.g\.|i\.e\.))', r',\1', text)   # "at site. e.g." -> "at site, e.g."
+    text = re.sub(r'\betc\.(?:,?\s*etc\.)+', 'etc.', text, flags=re.I)  # "etc., etc." -> "etc."
     text = re.sub(r',\s*,', ',', text)
     text = re.sub(r'(?<!etc)(?<!\b[A-Z])\.\s*,', ',', text)    # "Equivalent.," -> "Equivalent,"
     text = re.sub(r'[ \t]+([,;])', r'\1', text)
@@ -112,6 +167,14 @@ def tidy_punctuation(text, spec_lines=False):
                 line = stripped[:-1]
             lines.append(line)
         text = '\n'.join(lines)
+    if item_cell:
+        # An item, specification or quantity in a Sr. No. / Quantity / Price table is
+        # a phrase: "1 Lot", "... Astral Valves", never "1 Lot.".
+        stops = 'phrases'
+    if stops == 'phrases':      # list items and item-table cells: phrases lose it, sentences keep it
+        text = '\n'.join(_add_final_stop(_drop_final_stop(line)) for line in text.split('\n'))
+    elif stops == 'sentences':  # body text and terms: a sentence missing its full stop gets one
+        text = '\n'.join(_add_final_stop(line) for line in text.split('\n'))
     return text
 
 
@@ -193,7 +256,7 @@ def unify_units(text, choices):
     return text
 
 
-def tidy(text, choices=None, spec_lines=False):
+def tidy(text, choices=None, spec_lines=False, item_cell=False, stops=None):
     """Every convention above, in a safe order."""
     if not text or not re.search(r'\S', text):
         return text
@@ -204,7 +267,7 @@ def tidy(text, choices=None, spec_lines=False):
         text = unify_units(text, choices)
     text = space_slashes(text)
     text = group_thousands(text)
-    return tidy_punctuation(text, spec_lines=spec_lines)
+    return tidy_punctuation(text, spec_lines=spec_lines, item_cell=item_cell, stops=stops)
 
 
 # ---------------------------------------------------------------- Word documents
@@ -253,9 +316,55 @@ def apply_to_document(doc):
     from docx.oxml.ns import qn
     paragraphs = list(_paragraphs(doc))
     choices = unit_choices(p.text for p in paragraphs)
+    items = _item_cell_paragraphs(doc)
     changed = 0
     for paragraph in paragraphs:
         in_table = any(parent.tag == qn('w:tc') for parent in paragraph._p.iterancestors())
-        if rewrite_paragraph(paragraph, lambda text: tidy(text, choices, spec_lines=in_table)):
+        item = paragraph._p in items
+        stops = 'phrases' if item or _is_list_item(paragraph) else (None if _is_heading(paragraph) else 'sentences')
+        if rewrite_paragraph(paragraph, lambda text: tidy(text, choices, spec_lines=in_table, stops=stops)):
             changed += 1
     return changed
+
+
+def _is_list_item(paragraph):
+    properties = paragraph._p.pPr
+    style = paragraph.style.name if paragraph.style is not None else ''
+    return bool((properties is not None and properties.numPr is not None) or 'List' in style
+                or re.match(r'\s*[•▪●◦·\-–]\s', paragraph.text))
+
+
+def _is_heading(paragraph):
+    style = paragraph.style.name if paragraph.style is not None else ''
+    runs = [run for run in paragraph.runs if run.text.strip()]
+    return (style.startswith(('Heading', 'Title', 'Subtitle')) or paragraph.text.strip().endswith(':')
+            or (runs and all(run.bold for run in runs))
+            or any(run.font.size and run.font.size.pt >= 14 for run in runs))
+
+
+_ITEM_HEADER = re.compile(
+    r'(?:s[rl]?\.?\s*no\.?|sr\.?|sl\.?|serial(?:\s*(?:no\.?|number))?|no\.?|qty\.?|quantity|nos?\.?|units?|'
+    r'amount(?:\s*\(.*\))?|price(?:\s*\(.*\))?|rate(?:\s*\(.*\))?)', re.I)
+
+
+def _item_cell_paragraphs(doc):
+    """Paragraphs in the body rows of item tables: those with a Sr. No., Quantity or Price column."""
+    from docx.oxml.ns import qn
+    found = set()
+    for table in doc.element.body.iter(qn('w:tbl')):
+        rows = table.findall(qn('w:tr'))
+        header = None
+        for index, row in enumerate(rows[:3]):
+            texts = [' '.join(''.join(t.text or '' for t in cell.iter(qn('w:t'))).split())
+                     for cell in row.findall(qn('w:tc'))]
+            if any(_ITEM_HEADER.fullmatch(text) for text in texts if text):
+                header = index
+                break
+        if header is None:
+            continue
+        for row in rows[header + 1:]:
+            for cell in row.findall(qn('w:tc')):
+                # Only this table's own cells; nested tables are judged on their own.
+                for paragraph in cell.findall(qn('w:p')):
+                    found.add(paragraph)
+    return found
