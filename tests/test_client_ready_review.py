@@ -41,7 +41,7 @@ def test_final_layout_keeps_values_and_uses_regular_specification_labels():
     assert [round(c.width / sum(col.width for col in t.columns) * 100) for c in t.columns] == [7, 79, 14]
     assert t.rows[0]._tr.xpath('./w:trPr/w:tblHeader')
     assert t.cell(0,1)._tc.xpath('./w:tcPr/w:shd/@w:fill') == ['D9D9D9']
-    assert t._tbl.xpath('./w:tblPr/w:tblBorders/w:insideH/@w:color') == ['999999']
+    assert t._tbl.xpath('./w:tblPr/w:tblBorders/w:insideH/@w:color') == ['000000']
     assert all(row.height is None for row in t.rows)
     assert t.cell(1,0).paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
     assert t.cell(1,1).paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.LEFT
@@ -58,7 +58,7 @@ def test_final_layout_keeps_values_and_uses_regular_specification_labels():
     doc.save(output)
     preview = document_html(output.getvalue())
     assert 'table-layout:fixed' in preview
-    assert 'background:#D9D9D9;border-color:#999999' in preview
+    assert 'background:#D9D9D9;border-color:#000000' in preview
     assert 'margin-bottom:0.75pt' in preview
 
 

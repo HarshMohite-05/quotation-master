@@ -26,6 +26,11 @@ def format_volume_units(value: str) -> str:
     )
 
 
+def format_quantity_units(value: str) -> str:
+    """Quotations always write the quantity unit as "Lot", never "Lots" ("lots of" is prose)."""
+    return re.sub(r'\bLots\b(?!\s+of\b)', 'Lot', str(value), flags=re.I)
+
+
 def format_engineering_units(value: str) -> str:
     """Format recognized engineering units; leave model identifiers and other powers literal."""
     return re.sub(

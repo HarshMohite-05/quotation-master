@@ -1,5 +1,5 @@
 import pytest
-from services.text_formatting import format_volume_units
+from services.text_formatting import format_quantity_units, format_volume_units
 
 
 @pytest.mark.parametrize(('source', 'expected'), [
@@ -11,3 +11,11 @@ from services.text_formatting import format_volume_units
 ])
 def test_manual_superscript_formatting(source, expected):
     assert format_volume_units(source) == expected
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('1 Lots', '1 Lot'), ('2 lots', '2 Lot'), ('Lots', 'Lot'), ('1 Lot', '1 Lot'),
+    ('lots of sludge', 'lots of sludge'), ('Slots and Pilots', 'Slots and Pilots'),
+])
+def test_quantity_unit_is_always_lot(source, expected):
+    assert format_quantity_units(source) == expected

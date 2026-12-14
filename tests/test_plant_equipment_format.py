@@ -188,11 +188,15 @@ def test_first_page_structure_alignment_and_spacing():
     assert pricing_table.columns[0].width < pricing_table.columns[2].width < pricing_table.columns[1].width
     for table in doc.tables:
         borders = table._tbl.tblPr.find(qn("w:tblBorders"))
-        assert all(edge.get(qn("w:color")) == "999999" for edge in borders)
+        assert all(edge.get(qn("w:color")) == "000000" for edge in borders)
         assert all(edge.get(qn("w:sz")) == "4" for edge in borders)
     heading = next(p for p in doc.paragraphs if p.text == "Price Schedule")
     assert heading.paragraph_format.space_before == Pt(9)
-    assert heading.paragraph_format.space_after == Pt(4)
+    # One blank line under every section heading.
+    assert heading.paragraph_format.space_after == Pt(14)
+    for p in doc.paragraphs:
+        if p.text.strip() and not p.text.startswith("Subject:") and any(r.font.size and r.font.size.pt >= 14 for r in p.runs):
+            assert p.paragraph_format.space_after == Pt(14), p.text
     assert next(p for p in doc.paragraphs if p.text == 'Scope of Supply').paragraph_format.page_break_before
     assert next(p for p in doc.paragraphs if p.text == 'Agreement Terms').paragraph_format.page_break_before
     amt_cell = pricing_table.cell(1, 2)

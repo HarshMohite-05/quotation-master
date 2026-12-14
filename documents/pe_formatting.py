@@ -8,7 +8,7 @@ from docx.oxml.ns import qn
 
 BLUE = RGBColor(0x1A, 0x6C, 0xA8)
 TABLE_HEADER_FILL = 'D9D9D9'
-TABLE_BORDER_COLOR = '999999'
+TABLE_BORDER_COLOR = '000000'
 
 
 def format_paragraph(p, role='body'):

@@ -27,6 +27,8 @@ from quotation_formats.plant_equipment_defaults import (
 from services.calculations import amount_in_words_inr, to_decimal, format_inr, calculate_line_item
 from documents.pe_formatting import TABLE_HEADER_FILL, TABLE_BORDER_COLOR
 
+HEADING_GAP_PT = 14  # one blank 12 pt line under a section heading
+
 NIRMAAN_BLUE = RGBColor(0x1A, 0x6C, 0xA8)
 
 
@@ -908,13 +910,13 @@ def render(context: Any) -> Document:
     r_email.font.name = "Times New Roman"
     r_email.font.size = Pt(12)
 
-    from services.text_formatting import format_engineering_units
+    from services.text_formatting import format_engineering_units, format_quantity_units
     # Unit typography changes only display runs, never persisted source data.
     # Ensure strict adherence to Times New Roman across every run
     for p in doc.paragraphs:
         for r in p.runs:
             r.font.name = "Times New Roman"
-            normalized = format_engineering_units(r.text)
+            normalized = format_quantity_units(format_engineering_units(r.text))
             if normalized != r.text:
                 r.text = normalized
     for t in doc.tables:
@@ -923,7 +925,7 @@ def render(context: Any) -> Document:
                 for p in cell.paragraphs:
                     for r in p.runs:
                         r.font.name = "Times New Roman"
-                        normalized = format_engineering_units(r.text)
+                        normalized = format_quantity_units(format_engineering_units(r.text))
                         if normalized != r.text:
                             r.text = normalized
 
@@ -943,5 +945,13 @@ def render(context: Any) -> Document:
     if data.get('final_professional_review') or vendor_document.get('use_selected_blocks'):
         from documents.client_ready import polish_document
         polish_document(doc, scope_only=not data.get('final_professional_review'))
+    # Leave one blank line (a 12 pt Times line) under every section heading.
+    for p in doc.paragraphs:
+        text = p.text.strip()
+        if not text or text.startswith('Subject:'):
+            continue
+        style_name = p.style.name if p.style is not None else ''
+        if style_name.startswith('Heading') or any(r.font.size and r.font.size.pt >= 14 for r in p.runs):
+            p.paragraph_format.space_after = Pt(HEADING_GAP_PT)
     doc.core_properties.identifier = "nirmaan-plant-reference-173-v2"
     return doc

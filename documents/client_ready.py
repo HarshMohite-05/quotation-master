@@ -155,7 +155,7 @@ def polish_document(doc, scope_only=False):
         props=t._tbl.tblPr
         borders=props.find(qn('w:tblBorders'))
         if borders is not None and not equipment:
-            for edge in borders:edge.set(qn('w:color'),'D9D9D9');edge.set(qn('w:sz'),'4')
+            for edge in borders:edge.set(qn('w:color'),'000000');edge.set(qn('w:sz'),'4')
         seen=set()
         for ri,row in enumerate(t.rows):
             header=bool(row._tr.xpath('./w:trPr/w:tblHeader'))
