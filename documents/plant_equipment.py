@@ -910,13 +910,13 @@ def render(context: Any) -> Document:
     r_email.font.name = "Times New Roman"
     r_email.font.size = Pt(12)
 
-    from services.text_formatting import format_engineering_units, format_quantity_units
+    from services.text_formatting import format_engineering_units, format_quantity_units, format_short_forms
     # Unit typography changes only display runs, never persisted source data.
     # Ensure strict adherence to Times New Roman across every run
     for p in doc.paragraphs:
         for r in p.runs:
             r.font.name = "Times New Roman"
-            normalized = format_quantity_units(format_engineering_units(r.text))
+            normalized = format_short_forms(format_quantity_units(format_engineering_units(r.text)))
             if normalized != r.text:
                 r.text = normalized
     for t in doc.tables:
@@ -925,7 +925,7 @@ def render(context: Any) -> Document:
                 for p in cell.paragraphs:
                     for r in p.runs:
                         r.font.name = "Times New Roman"
-                        normalized = format_quantity_units(format_engineering_units(r.text))
+                        normalized = format_short_forms(format_quantity_units(format_engineering_units(r.text)))
                         if normalized != r.text:
                             r.text = normalized
 

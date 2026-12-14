@@ -19,3 +19,17 @@ def test_manual_superscript_formatting(source, expected):
 ])
 def test_quantity_unit_is_always_lot(source, expected):
     assert format_quantity_units(source) == expected
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('Make: A1 / Akash / Equi.', 'Make: A1 / Akash / Equivalent'),
+    ('with necessary Equip. & piping', 'with necessary Equipment & piping'),
+    ('Qty: 2 Nos', 'Quantity: 2 Nos'), ('approx 10 m', 'approximately 10 m'),
+    ('50 mm dia', '50 mm diameter'), ('Std. accessories', 'Standard accessories'),
+    ('Incl. GST', 'Including GST'), ('EQPT', 'EQUIPMENT'),
+    ('Equipped with Media', 'Equipped with Media'), ('www.equi.com', 'www.equi.com'),
+    ('MOC: SS / HDPE, NRV', 'MOC: SS / HDPE, NRV'),
+])
+def test_short_forms_are_written_in_full(source, expected):
+    from services.text_formatting import format_short_forms
+    assert format_short_forms(source) == expected

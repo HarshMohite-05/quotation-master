@@ -26,6 +26,37 @@ def format_volume_units(value: str) -> str:
     )
 
 
+# Short forms vendors write, and the full word the quotation uses instead.
+# "Equi." in "Make: A1 / Akash / Equi." means Equivalent, not Equipment.
+# Technical acronyms and units (MOC, SS, HDPE, NRV, KLD, mm, lph) are not short forms.
+_SHORT_FORMS = [
+    (r'Equip\.|Eqpt\b\.?|Eqp\.', 'equipment'),
+    (r'Equiv?\b\.?|Eqvt?\b\.?', 'equivalent'),
+    (r'Approx\b\.?', 'approximately'),
+    (r'Qty\b\.?', 'quantity'),
+    (r'Std\b\.?', 'standard'),
+    (r'Dia\b\.?', 'diameter'),
+    (r'Incl\b\.?', 'including'),
+    (r'Reqd\b\.?', 'required'),
+    (r'Accs?\b\.', 'accessories'),
+]
+_SHORT_FORM_PATTERN = re.compile(
+    r'(?<![\w./@-])(?:' + '|'.join(f'(?P<s{i}>{pattern})' for i, (pattern, _) in enumerate(_SHORT_FORMS)) + r')',
+    re.I,
+)
+
+
+def format_short_forms(value: str) -> str:
+    """Write vendor short forms in full: "Equip." -> "Equipment", "Equi." -> "Equivalent"."""
+    def expand(match):
+        source = match.group()
+        word = next(full for i, (_, full) in enumerate(_SHORT_FORMS) if match.group(f's{i}'))
+        if source.rstrip('.').isupper() and len(source.rstrip('.')) > 1:
+            return word.upper()
+        return word.capitalize() if source[0].isupper() else word
+    return _SHORT_FORM_PATTERN.sub(expand, str(value))
+
+
 def format_quantity_units(value: str) -> str:
     """Quotations always write the quantity unit as "Lot", never "Lots" ("lots of" is prose)."""
     return re.sub(r'\bLots\b(?!\s+of\b)', 'Lot', str(value), flags=re.I)

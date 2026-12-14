@@ -57,6 +57,8 @@ def normalise_text(text):
     text=re.sub(r'(?<![A-Za-z_])(?:ltr|litres?|liters?)\b','L',text,flags=re.I)
     text=re.sub(r'\blph\b','L/h',text,flags=re.I)
     text=re.sub(r'\blots?\b(?!\s+of\b)','Lot',text,flags=re.I)
+    from services.text_formatting import format_short_forms
+    text=format_short_forms(text)
     text=re.sub(r'\b(\d+)\s*W\s*\+\s*(\d+)\s*S\b',r'\1W + \2S',text,flags=re.I)
     # Protect recognised units before spacing alternative slashes.
     def hold_unit(match):

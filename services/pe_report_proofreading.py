@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 from services.quotation_polish import correct_known_typos, preservation_error
+from services.text_formatting import format_short_forms
 from services.spelling import safe_corrections, suspects
 from services.scope_layout import layout, scope_cell_paths
 from services.table_check import check as check_tables, serial_changes, table_hash, tables as vendor_tables
@@ -111,7 +112,7 @@ def _passages(entries):
                         stop = space + 1
                 original = text[start:stop]
                 if re.search(r'[A-Za-z]', original):
-                    corrected = correct_known_typos(original)
+                    corrected = format_short_forms(correct_known_typos(original))
                     yield {
                         'id': f"{entry['id']}.{index}.{part}",
                         'entry': entry['id'], 'label': entry['label'],

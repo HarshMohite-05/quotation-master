@@ -9,7 +9,7 @@ HOUSE STYLE
 - Replace a dash after a label with a colon ("Make- Vasu" → "Make: Vasu"). Put one space around "/" between alternatives, a space between a number and its unit, and a space on both sides of "@" ("2.5m3/hr@10 mtr head" → "2.5 m3/h @ 10 mtr head").
 
 NEVER
-- Never drop, add, guess or reword any word, number, unit, brand, material, model, quantity or qualification (minimum, approx., equivalent, extra, not, without). Keep abbreviations such as "Equi." and "LTR" as written. Every word of the cell must appear in your answer.
+- Never drop, add, guess or reword any word, number, unit, brand, material, model, quantity or qualification (minimum, approx., equivalent, extra, not, without). Keep units such as "LTR" as written; short forms were already written in full before this step. Every word of the cell must appear in your answer.
 - The only words you may remove are a joining "with", "and", "&" or "of" that becomes unnecessary when a fact moves onto its own labelled line, and a label word you move into a label.
 - Do not correct spelling here; that was done before.
 - Do not use Markdown, bullets, numbering or bold markers.
